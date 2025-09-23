@@ -1,0 +1,107 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { createClient } from '../../utils/supabase/client'
+import Dashboard from '../../components/DashboardContent'
+import AuthSignIn from '../../components/AuthSignIn'
+
+export default function DashboardPage() {
+  const [user, setUser] = useState(null)
+  const [userRole, setUserRole] = useState<'user' | 'admin'>('user')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const initializeAuth = async () => {
+      try {
+        const supabase = createClient()
+
+        // Get initial session
+        const { data: { session } } = await supabase.auth.getSession()
+
+        if (session?.user) {
+          await fetchUserProfile(session.user)
+        } else {
+          setLoading(false)
+        }
+
+        // Listen for auth changes
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'SIGNED_IN' && session?.user) {
+            await fetchUserProfile(session.user)
+          } else if (event === 'SIGNED_OUT') {
+            setUser(null)
+            setUserRole('user')
+            setLoading(false)
+          }
+        })
+
+        return () => subscription.unsubscribe()
+      } catch (error) {
+        console.error('Auth initialization error:', error)
+        setLoading(false)
+      }
+    }
+
+    initializeAuth()
+  }, [])
+
+  const fetchUserProfile = async (authUser: any) => {
+    try {
+      const supabase = createClient()
+
+      // Simple GET request to fetch existing profile by ID
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .single()
+
+      if (!error && profile) {
+        const mergedUser = { ...authUser, ...profile }
+        setUser(mergedUser)
+        setUserRole(profile.role || 'user')
+      } else {
+        console.error('No profile found for user. Profile must be created by admin.')
+        setUser(null)
+        setUserRole('user')
+      }
+    } catch (error) {
+      console.error('Error in fetchUserProfile:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #1c1c69 0%, #2b2b82 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'white'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{
+            display: 'inline-block',
+            width: '48px',
+            height: '48px',
+            border: '3px solid rgba(255,255,255,0.3)',
+            borderTop: '3px solid white',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            marginBottom: '16px'
+          }} />
+          <p style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>Loading your dashboard...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthSignIn />
+  }
+
+  return <Dashboard user={user} userRole={userRole} />
+}
