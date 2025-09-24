@@ -16,7 +16,9 @@ import {
   EyeOff,
   Calendar,
   RefreshCw,
-  MoreHorizontal
+  MoreHorizontal,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react'
 import { GuillocheBackground } from './GuillochePatterns'
 
@@ -28,6 +30,7 @@ interface LayoutProps {
 
 export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   const [isDarkMode, setIsDarkMode] = useState(true)
+  const [isHydrated, setIsHydrated] = useState(false)
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
   const [activeNav, setActiveNav] = useState('dashboard')
   const [currentPage, setCurrentPage] = useState('dashboard')
@@ -38,10 +41,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   const [selectedAccount, setSelectedAccount] = useState<any>(null)
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-
-  // Theme persistence
+  // Theme persistence - handle hydration mismatch
   useEffect(() => {
+    setIsHydrated(true)
     const savedTheme = localStorage.getItem('theme')
 
     if (savedTheme === 'light') {
@@ -92,6 +98,63 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
     setCurrentPage(navId)
     if (navId === 'accounts') {
       fetchAccountsData()
+    }
+  }
+
+  // Handle account deletion
+  const handleDeleteAccount = async () => {
+    if (!user?.id) return
+
+    setIsDeleting(true)
+    setDeleteError(null) // Clear any previous error
+
+    try {
+      const { createClient } = await import('../utils/supabase/client')
+      const supabase = createClient()
+
+      console.log('Attempting to delete account for user:', user.id)
+
+      // First try the RPC function
+      const { data, error } = await supabase.rpc('mark_user_for_deletion', {
+        p_user_id: user.id
+      })
+
+      console.log('RPC result:', { data, error })
+
+      if (error) {
+        console.error('RPC function failed, trying direct table update:', error)
+
+        // Fallback: directly update the profile table to mark as deleted
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ deleted: true })
+          .eq('id', user.id)
+
+        if (profileError) {
+          console.error('Direct profile update failed:', profileError)
+          throw new Error(`Failed to mark account for deletion: ${profileError.message}`)
+        }
+
+        console.log('Profile marked for deletion via direct update')
+      } else {
+        console.log('User marked for deletion successfully via RPC function')
+      }
+
+      // Close modal and show success (optionally redirect to logout)
+      setIsDeleteModalOpen(false)
+
+      // Optionally sign out user immediately after marking for deletion
+      setTimeout(() => {
+        handleSignOut()
+      }, 1000)
+
+    } catch (error) {
+      console.error('Error deleting account:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      console.error('Detailed error:', errorMessage)
+      setDeleteError('There was an error when trying to delete your account. Please contact Deficit Support or try again later.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -456,18 +519,104 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
       case 'settings':
         return (
           <div style={{ padding: '32px' }}>
-            <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Settings</h1>
-            <div style={{
-              background: isDarkMode ? '#3F0648' : 'white',
-              borderRadius: '12px',
-              padding: '36px 24px',
-              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
-              textAlign: 'center'
-            }}>
-              <Settings size={48} color="#42F0CD" style={{ margin: '0 auto 16px' }} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions Page</h3>
-              <p style={{ color: isDarkMode ? '#d1d5db' : '#64748b', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage your account preferences here.</p>
+            <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '24px', color: isDarkMode ? '#ffffff' : '#111827', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Settings</h1>
+
+            {/* Settings Cards */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+
+              {/* General Settings */}
+              <div style={{
+                background: isDarkMode ? '#374151' : 'white',
+                borderRadius: '12px',
+                padding: '24px',
+                boxShadow: isDarkMode
+                  ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
+                  : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+                border: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                  <Settings size={24} color="#42F0CD" />
+                  <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, color: isDarkMode ? '#ffffff' : '#111827', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Account Settings</h2>
+                </div>
+                <p style={{ color: isDarkMode ? '#d1d5db' : '#6b7280', margin: '0 0 16px 0', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage your account preferences and profile settings.</p>
+
+                {/* Theme toggle could go here */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderTop: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb' }}>
+                  <span style={{ color: isDarkMode ? '#e5e7eb' : '#374151', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Dark Mode</span>
+                  <button
+                    onClick={() => {
+                      const newDarkMode = !isDarkMode
+                      setIsDarkMode(newDarkMode)
+                      localStorage.setItem('theme', newDarkMode ? 'dark' : 'light')
+                      if (newDarkMode) {
+                        document.documentElement.classList.add('dark')
+                      } else {
+                        document.documentElement.classList.remove('dark')
+                      }
+                    }}
+                    style={{
+                      padding: '8px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: isDarkMode ? '#4b5563' : '#f3f4f6',
+                      color: isDarkMode ? '#e5e7eb' : '#374151',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Danger Zone */}
+              <div style={{
+                background: isDarkMode ? '#1f2937' : '#fef2f2',
+                borderRadius: '12px',
+                padding: '24px',
+                boxShadow: isDarkMode
+                  ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
+                  : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+                border: isDarkMode ? '1px solid #dc2626' : '1px solid #fecaca'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                  <AlertTriangle size={24} color="#dc2626" />
+                  <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, color: '#dc2626', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Danger Zone</h2>
+                </div>
+                <p style={{ color: isDarkMode ? '#d1d5db' : '#6b7280', margin: '0 0 20px 0', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                  Once you delete your account, there is no going back. Your data will be marked for deletion and permanently removed by our cleanup process.
+                </p>
+
+                <button
+                  onClick={() => setIsDeleteModalOpen(true)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '12px 20px',
+                    borderRadius: '8px',
+                    border: '1px solid #dc2626',
+                    background: 'transparent',
+                    color: '#dc2626',
+                    cursor: 'pointer',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#dc2626'
+                    e.currentTarget.style.color = 'white'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.color = '#dc2626'
+                  }}
+                >
+                  <Trash2 size={16} />
+                  Delete Account
+                </button>
+              </div>
             </div>
           </div>
         )
@@ -494,13 +643,70 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
     }
   }
 
+  // Prevent hydration mismatch by showing consistent state until hydrated
+  if (!isHydrated) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', position: 'relative' }}>
+        <GuillocheBackground variant="primary" opacity={0.03} />
+        <div
+          className="sidebar dark"
+          style={{
+            position: 'fixed',
+            left: 0,
+            top: 0,
+            height: '100vh',
+            width: '80px',
+            background: 'rgba(43, 43, 130, 0.95)',
+            borderRight: '1px solid #4444a7',
+            backdropFilter: 'blur(12px)',
+            zIndex: 30,
+            display: 'flex',
+            flexDirection: 'column'
+          }}
+        >
+          <div style={{
+            padding: '16px',
+            borderBottom: '1px solid #4444a7'
+          }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <span style={{
+                fontSize: '20px',
+                fontWeight: 'bold',
+                color: 'white',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>D</span>
+            </div>
+          </div>
+        </div>
+        <div style={{
+          marginLeft: '80px',
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#0f172a'
+        }}>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Loading...</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', position: 'relative' }}>
       {/* Guilloche Background */}
       <GuillocheBackground variant="primary" opacity={0.03} />
 
       {/* Left Navigation - Using inline styles to ensure it works */}
-      <div 
+      <div
         className={`sidebar ${isDarkMode ? 'dark' : ''}`}
         style={{
           position: 'fixed',
@@ -1090,8 +1296,190 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
         </div>
       )}
 
+      {/* Delete Account Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 50,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsDeleteModalOpen(false)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.3)',
+              backdropFilter: 'blur(4px)'
+            }}
+          />
+
+          {/* Modal */}
+          <div style={{
+            position: 'relative',
+            width: '100%',
+            maxWidth: '500px',
+            margin: '0 16px',
+            borderRadius: '16px',
+            padding: '32px',
+            background: isDarkMode ? '#1f2937' : '#ffffff',
+            border: `1px solid ${isDarkMode ? '#dc2626' : '#fecaca'}`,
+            boxShadow: '0 25px 50px -12px rgb(0 0 0 / 0.25)'
+          }}>
+            {/* Header */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '24px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <AlertTriangle size={24} color="#dc2626" />
+                <h2 style={{
+                  fontSize: '20px',
+                  fontWeight: '600',
+                  margin: 0,
+                  color: '#dc2626',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>Delete Account</h2>
+              </div>
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: isDarkMode ? '#9ca3af' : '#6b7280',
+                  padding: '4px'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Warning Content */}
+            <div style={{ marginBottom: '32px' }}>
+              <p style={{
+                color: isDarkMode ? '#d1d5db' : '#374151',
+                marginBottom: '16px',
+                lineHeight: '1.5',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                Are you absolutely sure you want to delete your account? This action cannot be undone.
+              </p>
+              <p style={{
+                color: isDarkMode ? '#d1d5db' : '#374151',
+                marginBottom: '16px',
+                lineHeight: '1.5',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                This will permanently delete:
+              </p>
+              <ul style={{
+                color: isDarkMode ? '#d1d5db' : '#374151',
+                marginLeft: '20px',
+                lineHeight: '1.5',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                <li>Your profile and account settings</li>
+                <li>All connected bank accounts</li>
+                <li>All transaction history</li>
+                <li>All financial data</li>
+              </ul>
+            </div>
+
+            {/* Error Message */}
+            {deleteError && (
+              <div style={{
+                padding: '16px',
+                borderRadius: '8px',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                marginBottom: '24px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={16} color="#dc2626" />
+                  <p style={{
+                    margin: 0,
+                    color: '#b91c1c',
+                    fontSize: '14px',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {deleteError}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                disabled={isDeleting}
+                style={{
+                  padding: '12px 20px',
+                  borderRadius: '8px',
+                  border: isDarkMode ? '1px solid #4b5563' : '1px solid #d1d5db',
+                  background: 'transparent',
+                  color: isDarkMode ? '#d1d5db' : '#374151',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  opacity: isDeleting ? 0.5 : 1
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={isDeleting}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '12px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#dc2626',
+                  color: 'white',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  opacity: isDeleting ? 0.7 : 1,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {isDeleting ? (
+                  <>
+                    <div style={{
+                      width: '16px',
+                      height: '16px',
+                      border: '2px solid #ffffff',
+                      borderTop: '2px solid transparent',
+                      borderRadius: '50%',
+                      animation: 'spin 1s linear infinite'
+                    }} />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} />
+                    Yes, Delete Account
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      <div 
+      <div
         className={`main-content ${isDarkMode ? 'dark' : ''}`}
         style={{
           marginLeft: '80px',

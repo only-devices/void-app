@@ -26,7 +26,7 @@ export default function HomePage() {
 
         // Listen for auth changes
         const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-          
+
           if (event === 'SIGNED_IN' && session?.user) {
             await fetchUserProfile(session.user)
           } else if (event === 'SIGNED_OUT') {
@@ -58,6 +58,20 @@ export default function HomePage() {
         .single()
 
       if (!error && profile) {
+        // Check if user is marked for deletion (secondary safety check)
+        if (profile.deleted === true) {
+          console.log('User account has been deleted - secondary safety check triggered')
+
+          // Sign out the user immediately (but quietly, without setting error state
+          // since the primary check should have handled this in the sign-in flow)
+          await supabase.auth.signOut()
+
+          setUser(null)
+          setUserRole('user')
+          return
+        }
+
+        // User is valid and not deleted
         const mergedUser = { ...authUser, ...profile }
         setUser(mergedUser)
         setUserRole(profile.role || 'user')

@@ -65,13 +65,20 @@ export async function POST(request: NextRequest) {
   try {
     // Read the request body only once
     const body = await request.json()
-    const { action, userId, public_token, metadata, phone_number, is_layer } = body
+    const { action, userId, public_token, metadata, is_layer } = body
 
     if (action === 'create_link_token') {
       const supabase = await createClient()
 
       // Fetch user profile to determine Layer vs Link and get custom configuration
-      let profile = null
+      type ProfileType = {
+        link_token_create_config: any
+        link_customization_name: any
+        layer_template_id: any
+        phone_number: any
+      } | null
+
+      let profile: ProfileType = null
       if (userId) {
         try {
           const { data: profileData, error: profileError } = await supabase
@@ -89,36 +96,37 @@ export async function POST(request: NextRequest) {
       }
 
       // Check if we should use Layer instead of Link
-      if (profile?.layer_template_id) {
+      // Requires both layer_template_id AND phone_number
+      if (profile?.layer_template_id && profile?.phone_number) {
         console.log('Layer template ID found, creating session token for Layer:', profile.layer_template_id)
 
         // Default session token request body for Layer
         let session_request_body = {
-          client_user_id: userId || 'test_user_001',
-          template_id: profile.layer_template_id,
-          client_name: 'Deficit App',
-          products: [Products.Transactions],
-          country_codes: [CountryCode.Us],
-          language: 'en'
-        }
-
-        // Merge custom configuration if present
-        if (profile.link_token_create_config) {
-          session_request_body = {
-            ...session_request_body,
-            ...profile.link_token_create_config
-          }
-          console.log('Merged custom configuration for Layer session token')
+          user : {
+            client_user_id: userId || 'test_user_001'
+          },
+          template_id: profile.layer_template_id
         }
 
         console.log('Final Layer session token request body:', JSON.stringify(session_request_body, null, 2))
 
         try {
           const response = await client.sessionTokenCreate(session_request_body)
+          console.log('Layer session token response:', JSON.stringify(response.data, null, 2))
+
+          // Extract token and expiration from nested structure
+          const linkData = response.data.link
+          if (!linkData) {
+            throw new Error('Invalid Layer session token response structure')
+          }
+
           return NextResponse.json({
-            ...response.data,
+            session_token: linkData.link_token,
+            link_token: linkData.link_token, // For compatibility
+            expiration: linkData.expiration,
             is_layer: true,
-            phone_number: profile.phone_number || null
+            phone_number: profile.phone_number || null,
+            request_id: response.data.request_id
           }, { status: 200 })
         } catch (error) {
           console.error('Error creating Layer session token:', error)
@@ -130,8 +138,20 @@ export async function POST(request: NextRequest) {
       // Standard Link token creation
       console.log('Creating standard Link token')
 
+      // Define the type for the request body to allow link_customization_name
+      type LinkTokenCreateRequestBody = {
+        user: { client_user_id: any }
+        client_name: string
+        products: Products[]
+        transactions: { days_requested: number }
+        country_codes: CountryCode[]
+        language: string
+        link_customization_name?: string
+        [key: string]: any // Allow additional custom properties
+      }
+
       // Default request body
-      let request_body = {
+      let request_body: LinkTokenCreateRequestBody = {
         user: {
           client_user_id: userId || 'test_user_001'
         },
@@ -185,47 +205,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (action === 'check_layer_eligibility') {
-      if (!phone_number) {
-        return NextResponse.json({ error: 'Phone number required for Layer eligibility check' }, { status: 400 })
-      }
-
-      try {
-        console.log('Checking Layer eligibility for phone:', phone_number)
-
-        // Make eligibility check to Plaid
-        const response = await fetch('https://production.plaid.com/layer/eligibility/check', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID!,
-            'PLAID-SECRET': process.env.PLAID_ENV === 'production'
-              ? process.env.PLAID_SECRET_PRODUCTION!
-              : process.env.PLAID_SECRET_SANDBOX!,
-          },
-          body: JSON.stringify({
-            phone_number: phone_number
-          })
-        })
-
-        const data = await response.json()
-        console.log('Layer eligibility response:', data)
-
-        return NextResponse.json({
-          eligible: data.status === 'LAYER_READY',
-          status: data.status,
-          ...data
-        }, { status: 200 })
-
-      } catch (error) {
-        console.error('Error checking Layer eligibility:', error)
-        return NextResponse.json({
-          error: 'Failed to check Layer eligibility',
-          eligible: false,
-          status: 'LAYER_NOT_AVAILABLE'
-        }, { status: 500 })
-      }
-    }
 
     if (action === 'exchange_public_token') {
       const supabase = await createClient()
@@ -236,7 +215,8 @@ export async function POST(request: NextRequest) {
           console.log('Exchanging Layer session token:', public_token)
 
           // Use Layer session get endpoint
-          const sessionResponse = await fetch('https://production.plaid.com/user_account/session/get', {
+          const baseUrl = process.env.PLAID_ENV === 'production' ? 'https://production.plaid.com' : 'https://sandbox.plaid.com'
+          const sessionResponse = await fetch(`${baseUrl}/user_account/session/get`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -259,7 +239,7 @@ export async function POST(request: NextRequest) {
 
           // Process each item from the Layer response
           let totalAccountsProcessed = 0
-          const processedItemIds = []
+          const processedItemIds: string[] = []
 
           for (const item of sessionData.items) {
             const { item_id, access_token } = item

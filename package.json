@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "cleanup:deleted-items": "node scripts/cleanup-deleted-items.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.1",
@@ -23,6 +24,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.16",
+    "dotenv": "^17.2.2",
     "eslint": "^8",
     "eslint-config-next": "15.0.3",
     "postcss": "^8",

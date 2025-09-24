@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import {
   TrendingUp,
   DollarSign,
@@ -67,7 +67,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }, [user?.id])
 
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async () => {
     try {
       const supabase = createClient()
       const { data, error } = await supabase
@@ -86,17 +86,17 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [user.id])
 
-  const handlePlaidSuccess = (item_id: string, accounts: number) => {
+  const handlePlaidSuccess = useCallback((item_id: string, accounts: number) => {
     console.log('Plaid Link successful:', { item_id, accounts })
     // Refresh accounts after successful link
     fetchAccounts()
-  }
+  }, [fetchAccounts])
 
-  const handlePlaidExit = () => {
+  const handlePlaidExit = useCallback(() => {
     console.log('Plaid Link exited')
-  }
+  }, [])
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -251,11 +251,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
             <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827' }}>Your Accounts</h2>
-            <PlaidLink
-              userId={user.id}
-              onSuccess={handlePlaidSuccess}
-              onExit={handlePlaidExit}
-            />
+            {accounts.length > 0 && (
+              <PlaidLink
+                userId={user.id}
+                onSuccess={handlePlaidSuccess}
+                onExit={handlePlaidExit}
+              />
+            )}
           </div>
 
           {loading ? (

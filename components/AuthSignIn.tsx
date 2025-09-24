@@ -17,7 +17,7 @@ export default function AuthSignIn() {
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    setError('')
+    setError('') // Clear any previous errors including deleted user error
 
     try {
       const supabase = createClient()
@@ -32,9 +32,45 @@ export default function AuthSignIn() {
       }
 
       if (data.user) {
+        // Check if user is deleted BEFORE allowing navigation
+        console.log('Checking user profile for deletion status...')
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('deleted')
+          .eq('id', data.user.id)
+          .single()
+
+        if (profileError) {
+          // Check if the error is "no profile found" which is expected for users without profiles
+          if (profileError.code === 'PGRST116') {
+            console.log('No profile found for user. Profile must be created by admin.')
+            setError('No profile found. Please contact admin for account setup.')
+            await supabase.auth.signOut()
+            return
+          }
+
+          console.error('Error checking user profile:', profileError)
+          setError('Unable to verify account status. Please try again.')
+          // Sign out the user since we can't verify their status
+          await supabase.auth.signOut()
+          return
+        }
+
+        // Check if user is marked for deletion
+        if (profile?.deleted === true) {
+          console.log('User account is deleted, preventing dashboard access')
+          setError('Your account has been deleted. Please contact Deficit Support for assistance.')
+          // Sign out immediately to prevent any dashboard access
+          await supabase.auth.signOut()
+          return
+        }
+
+        // User is valid and not deleted - proceed to dashboard
+        console.log('User is valid, proceeding to dashboard')
         router.push('/dashboard')
       }
     } catch (err) {
+      console.error('Sign-in error:', err)
       setError('An unexpected error occurred')
     } finally {
       setLoading(false)

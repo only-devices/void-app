@@ -1,14 +1,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
 import Dashboard from '../../components/DashboardContent'
-import AuthSignIn from '../../components/AuthSignIn'
 
 export default function DashboardPage() {
   const [user, setUser] = useState(null)
   const [userRole, setUserRole] = useState<'user' | 'admin'>('user')
   const [loading, setLoading] = useState(true)
+  const router = useRouter()
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -21,7 +22,9 @@ export default function DashboardPage() {
         if (session?.user) {
           await fetchUserProfile(session.user)
         } else {
-          setLoading(false)
+          // No session - redirect to home page
+          router.replace('/')
+          return
         }
 
         // Listen for auth changes
@@ -29,9 +32,8 @@ export default function DashboardPage() {
           if (event === 'SIGNED_IN' && session?.user) {
             await fetchUserProfile(session.user)
           } else if (event === 'SIGNED_OUT') {
-            setUser(null)
-            setUserRole('user')
-            setLoading(false)
+            // User signed out - redirect to home
+            router.replace('/')
           }
         })
 
@@ -49,24 +51,45 @@ export default function DashboardPage() {
     try {
       const supabase = createClient()
 
-      // Simple GET request to fetch existing profile by ID
+      // Fetch profile and check for deletion status
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', authUser.id)
         .single()
 
-      if (!error && profile) {
-        const mergedUser = { ...authUser, ...profile }
-        setUser(mergedUser)
-        setUserRole(profile.role || 'user')
-      } else {
-        console.error('No profile found for user. Profile must be created by admin.')
-        setUser(null)
-        setUserRole('user')
+      if (error) {
+        // Check if the error is "no profile found"
+        if (error.code === 'PGRST116') {
+          console.log('No profile found for user. Profile must be created by admin.')
+        } else {
+          console.error('Error fetching user profile:', error)
+        }
+        // Sign out user and redirect to home for any profile errors
+        await supabase.auth.signOut()
+        router.replace('/')
+        return
       }
+
+      // Check if user is marked for deletion
+      if (profile?.deleted === true) {
+        console.log('User account has been deleted - redirecting to home')
+        // Sign out the user immediately
+        await supabase.auth.signOut()
+        router.replace('/')
+        return
+      }
+
+      // User is valid and not deleted
+      const mergedUser = { ...authUser, ...profile }
+      setUser(mergedUser)
+      setUserRole(profile.role || 'user')
     } catch (error) {
       console.error('Error in fetchUserProfile:', error)
+      // Sign out and redirect on any unexpected errors
+      const supabase = createClient()
+      await supabase.auth.signOut()
+      router.replace('/')
     } finally {
       setLoading(false)
     }
@@ -100,7 +123,22 @@ export default function DashboardPage() {
   }
 
   if (!user) {
-    return <AuthSignIn />
+    // This should not happen as we redirect unauthenticated users
+    // But just in case, show loading while redirect happens
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #1c1c69 0%, #2b2b82 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'white'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <p style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>Redirecting...</p>
+        </div>
+      </div>
+    )
   }
 
   return <Dashboard user={user} userRole={userRole} />
