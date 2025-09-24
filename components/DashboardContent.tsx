@@ -2,15 +2,14 @@
 
 import React, { useEffect, useState } from 'react'
 import {
-  Plus,
   TrendingUp,
-  TrendingDown,
   DollarSign,
   CreditCard,
   PiggyBank,
   ArrowUpRight,
   ArrowDownRight,
-  Link
+  Link,
+  ChevronRight
 } from 'lucide-react'
 import { Layout } from '../components/Layout'
 import { GuillocheCard } from '../components/GuillochePatterns'
@@ -54,17 +53,32 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }, [user?.id])
 
+  // Listen for refresh events from other components
+  useEffect(() => {
+    const handleRefreshDashboard = () => {
+      fetchAccounts()
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('refreshDashboard', handleRefreshDashboard)
+      return () => {
+        window.removeEventListener('refreshDashboard', handleRefreshDashboard)
+      }
+    }
+  }, [user?.id])
+
   const fetchAccounts = async () => {
     try {
       const supabase = createClient()
       const { data, error } = await supabase
-        .from('plaid_accounts')
+        .from('accounts_with_institutions')
         .select('*')
         .eq('user_id', user.id)
+        .eq('hidden', false)
 
       if (!error && data) {
         setAccounts(data)
-        const total = data.reduce((sum, account) => sum + (account.balance_current || 0), 0)
+        const total = data.reduce((sum, account) => sum + (account.balance_available || 0), 0)
         setTotalBalance(total)
       }
     } catch (error) {
@@ -313,12 +327,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               />
             </div>
           ) : (
-            <div style={{ 
-              display: 'grid', 
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', 
-              gap: '12px' 
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px'
             }}>
-              {accounts.map((account: any) => (
+              {accounts.slice(0, 4).map((account: any) => (
                 <div key={account.id} style={{
                   background: isDarkMode ? '#374151' : 'white',
                   borderRadius: '12px',
@@ -328,11 +342,38 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                     : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
                   border: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb',
                   position: 'relative',
-                  overflow: 'hidden'
+                  overflow: 'hidden',
+                  width: '250px',
+                  flexShrink: 0
                 }}>
                   <GuillocheCard variant="primary" className="absolute inset-0" />
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827', fontSize: '16px' }}>{account.account_name}</h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                    {account.institution_logo && (
+                      <img
+                        src={
+                          account.institution_logo.startsWith('data:')
+                            ? account.institution_logo
+                            : `data:image/png;base64,${account.institution_logo}`
+                        }
+                        alt={`${account.institution_display_name || account.institution_name} logo`}
+                        style={{
+                          width: '48px',
+                          height: '48px',
+                          borderRadius: '6px',
+                          objectFit: 'contain',
+                          background: 'white',
+                          padding: '4px'
+                        }}
+                        onError={(e) => {
+                          // Hide broken images and log for debugging
+                          console.log('Failed to load logo for:', account.institution_display_name || account.institution_name)
+                          ;(e.target as HTMLImageElement).style.display = 'none'
+                        }}
+                      />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827', fontSize: '16px' }}>{account.account_name}</h3>
+                    </div>
                     <span style={{
                       fontSize: '11px',
                       padding: '4px 8px',
@@ -342,7 +383,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                       fontWeight: '500'
                     }}>
-                      {account.account_type}
+                      ****{account.mask}
                     </span>
                   </div>
                   <p style={{
@@ -352,13 +393,79 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                     color: isDarkMode ? '#ffffff' : '#111827'
                   }}>
-                    {formatCurrency(account.balance_current || 0)}
+                    {formatCurrency(account.balance_available || 0)}
                   </p>
                   <p style={{ fontSize: '13px', color: isDarkMode ? '#d1d5db' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
-                    {account.institution_name}
+                    {account.institution_display_name || account.institution_name}
                   </p>
                 </div>
               ))}
+              {accounts.length > 4 && (
+                <div
+                  style={{
+                    background: isDarkMode ? '#374151' : 'white',
+                    borderRadius: '12px',
+                    padding: '20px',
+                    boxShadow: isDarkMode
+                      ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
+                      : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+                    border: isDarkMode ? '2px dashed #4b5563' : '2px dashed #e5e7eb',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    minHeight: '120px',
+                    width: '250px',
+                    flexShrink: 0
+                  }}
+                  onClick={() => {
+                    // Navigate to accounts page
+                    if (typeof window !== 'undefined') {
+                      const event = new CustomEvent('navigateToAccounts')
+                      window.dispatchEvent(event)
+                    }
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-2px)'
+                    e.currentTarget.style.borderColor = isDarkMode ? '#6b7280' : '#d1d5db'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)'
+                    e.currentTarget.style.borderColor = isDarkMode ? '#4b5563' : '#e5e7eb'
+                  }}
+                >
+                  <ChevronRight
+                    size={24}
+                    color={isDarkMode ? '#9ca3af' : '#6b7280'}
+                    style={{ marginBottom: '8px' }}
+                  />
+                  <p
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: isDarkMode ? '#d1d5db' : '#6b7280',
+                      margin: 0,
+                      textAlign: 'center',
+                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                    }}
+                  >
+                    See All Accounts
+                  </p>
+                  <p
+                    style={{
+                      fontSize: '12px',
+                      color: isDarkMode ? '#9ca3af' : '#9ca3af',
+                      margin: '4px 0 0 0',
+                      textAlign: 'center',
+                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                    }}
+                  >
+                    +{accounts.length - 4} more
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>

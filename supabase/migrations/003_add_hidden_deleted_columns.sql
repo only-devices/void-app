@@ -75,56 +75,59 @@ CREATE TRIGGER set_profiles_deleted_at
 CREATE OR REPLACE FUNCTION hide_account(account_id UUID, hide_transactions BOOLEAN DEFAULT TRUE)
 RETURNS VOID AS $$
 BEGIN
-    UPDATE plaid_accounts SET hidden = TRUE WHERE id = account_id;
+    UPDATE public.plaid_accounts SET hidden = TRUE WHERE id = account_id;
 
     IF hide_transactions THEN
-        UPDATE plaid_transactions SET hidden = TRUE WHERE account_id = account_id;
+        UPDATE public.plaid_transactions SET hidden = TRUE WHERE account_id = account_id;
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 -- Function to unhide an account (and optionally its transactions)
 CREATE OR REPLACE FUNCTION unhide_account(account_id UUID, unhide_transactions BOOLEAN DEFAULT TRUE)
 RETURNS VOID AS $$
 BEGIN
-    UPDATE plaid_accounts SET hidden = FALSE WHERE id = account_id;
+    UPDATE public.plaid_accounts SET hidden = FALSE WHERE id = account_id;
 
     IF unhide_transactions THEN
-        UPDATE plaid_transactions SET hidden = FALSE WHERE account_id = account_id;
+        UPDATE public.plaid_transactions SET hidden = FALSE WHERE account_id = account_id;
     END IF;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 -- Function to mark user for deletion (marks all their data as deleted)
 CREATE OR REPLACE FUNCTION mark_user_for_deletion(user_id UUID)
 RETURNS VOID AS $$
 BEGIN
     -- Mark profile as deleted
-    UPDATE profiles SET deleted = TRUE WHERE id = user_id;
+    UPDATE public.profiles SET deleted = TRUE WHERE id = user_id;
 
     -- Mark all user's accounts as deleted
-    UPDATE plaid_accounts SET deleted = TRUE WHERE user_id = user_id;
+    UPDATE public.plaid_accounts SET deleted = TRUE WHERE user_id = user_id;
 
     -- Mark all user's transactions as deleted
-    UPDATE plaid_transactions SET deleted = TRUE WHERE user_id = user_id;
+    UPDATE public.plaid_transactions SET deleted = TRUE WHERE user_id = user_id;
 
     -- Mark all user's items as deleted
-    UPDATE plaid_items SET deleted = TRUE WHERE user_id = user_id;
+    UPDATE public.plaid_items SET deleted = TRUE WHERE user_id = user_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 -- Create a view for active (non-deleted, non-hidden) accounts
-CREATE VIEW active_accounts AS
+CREATE VIEW active_accounts
+WITH (security_invoker=on) AS
 SELECT * FROM plaid_accounts
 WHERE deleted = FALSE AND hidden = FALSE;
 
 -- Create a view for active (non-deleted, non-hidden) transactions
-CREATE VIEW active_transactions AS
+CREATE VIEW active_transactions
+WITH (security_invoker=on) AS
 SELECT * FROM plaid_transactions
 WHERE deleted = FALSE AND hidden = FALSE;
 
 -- Create a view for active (non-deleted) items
-CREATE VIEW active_items AS
+CREATE VIEW active_items
+WITH (security_invoker=on) AS
 SELECT * FROM plaid_items
 WHERE deleted = FALSE;
 

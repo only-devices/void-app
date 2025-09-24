@@ -1,5 +1,25 @@
 # Deficit
 
+## 📝 Project TODOs
+
+- [ ] Add real Plaid API integration (replace mock data)
+- [ ] Store /l/t/c/ config in user profile table
+- [ ] Add user-based billing support
+- [ ] Implement webhook support for Plaid events
+- [ ] Add user onboarding flow
+- [ ] Improve accessibility (a11y) across all components
+- [ ] Add end-to-end tests (Cypress or Playwright)
+- [ ] Polish mobile UI and gestures
+- [ ] Document API endpoints
+- [ ] Add CI/CD pipeline for automated deployments
+- [ ] Write user and developer documentation
+
+### Test Users
+
+- [ ] Layer
+- [ ] Multi-item Link
+- [ ] Per-item and per-user billing accounts
+
 A beautiful, modern personal finance management application inspired by Plaid's brand guidelines and paper currency aesthetics. Built with Next.js, Supabase, and Plaid API integration.
 
 ## ✨ Features
