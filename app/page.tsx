@@ -4,11 +4,14 @@ import { useEffect, useState } from 'react'
 import { createClient } from '../utils/supabase/client'
 import Dashboard from '../components/DashboardContent'
 import AuthSignIn from '../components/AuthSignIn'
+import { useColors } from '../hooks/useColors'
 
 export default function HomePage() {
   const [user, setUser] = useState(null)
   const [userRole, setUserRole] = useState<'user' | 'admin'>('user')
   const [loading, setLoading] = useState(true)
+  const [isDarkMode, setIsDarkMode] = useState(true)
+  const colorSystem = useColors(isDarkMode)
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -96,7 +99,7 @@ export default function HomePage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: 'white'
+        color: 'colorSystem.colors.neutral.white'
       }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{
@@ -104,7 +107,7 @@ export default function HomePage() {
             width: '48px',
             height: '48px',
             border: '3px solid rgba(255,255,255,0.3)',
-            borderTop: '3px solid white',
+            borderTop: '3px solid colorSystem.colors.neutral.white',
             borderRadius: '50%',
             animation: 'spin 1s linear infinite',
             marginBottom: '16px'

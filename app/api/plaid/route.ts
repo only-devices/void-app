@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
         user: {
           client_user_id: userId || 'test_user_001'
         },
-        client_name: 'Deficit App',
+        client_name: 'Deficit',
         products: [Products.Transactions],
         transactions: {
           days_requested: 30

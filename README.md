@@ -2,9 +2,9 @@
 
 ## 📝 Project TODOs
 
-- [ ] Add real Plaid API integration (replace mock data)
-- [ ] Block deleted users from logging in
-- [ ] Store /l/t/c/ config in user profile table
+- [X] Add real Plaid API integration (replace mock data)
+- [X] Block deleted users from logging in
+- [X] Store /l/t/c/ config in user profile table
 - [ ] Add user-based billing support
 - [ ] Implement webhook support for Plaid events
 - [ ] Add user onboarding flow
@@ -17,7 +17,7 @@
 
 ### Test Users
 
-- [ ] Layer
+- [X] Layer
 - [ ] Multi-item Link
 - [ ] Per-item and per-user billing accounts
 

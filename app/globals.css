@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Import color system variables */
+@import '../styles/variables.css';
+
 /* Ensure Tailwind is loading */
 @layer base {
   html {
@@ -39,32 +42,32 @@
   background-color: blue !important;
 }
 
-/* Ensure navigation is styled */
+/* Navigation styles using color system */
 .sidebar {
   position: fixed;
   left: 0;
   top: 0;
   height: 100vh;
   width: 80px;
-  background: rgba(255, 255, 255, 0.95);
-  border-right: 1px solid #e5e7eb;
+  background: var(--overlay-loading-light);
+  border-right: 1px solid var(--color-neutral-200);
   backdrop-filter: blur(12px);
   z-index: 30;
 }
 
 .sidebar.dark {
-  background: rgba(43, 43, 130, 0.95);
-  border-right-color: #4444a7;
+  background: var(--overlay-loading);
+  border-right-color: var(--color-primary-800);
 }
 
 .main-content {
   margin-left: 80px;
   min-height: 100vh;
   padding: 2rem;
-  background: linear-gradient(135deg, #f5f5ff 0%, #e5fcff 100%);
+  background: var(--gradient-surface);
 }
 
 .main-content.dark {
-  background: #1c1c69;
-  color: white;
+  background: var(--color-primary-800);
+  color: var(--color-dark-text);
 }

@@ -13,8 +13,10 @@ import {
 } from 'lucide-react'
 import { Layout } from '../components/Layout'
 import { GuillocheCard } from '../components/GuillochePatterns'
-import PlaidLink from '../components/PlaidLink'
+import PlaidLinkWithModal from '../components/PlaidLinkWithModal'
+import { useGlobalPlaidLink } from '../components/GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
+import { useColors } from '../hooks/useColors'
 
 interface DashboardProps {
   user: any
@@ -26,7 +28,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   const [accounts, setAccounts] = useState<any[]>([])
   const [totalBalance, setTotalBalance] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [initialLoading, setInitialLoading] = useState(true) // For dashboard initialization
+  const [loadingExit, setLoadingExit] = useState(false) // For exit animation
   const [isDarkMode, setIsDarkMode] = useState(true)
+  const colorSystem = useColors(isDarkMode)
+
+  // Use global PlaidLink context
+  const { openPlaidLink } = useGlobalPlaidLink()
 
   // Detect dark mode from document class
   useEffect(() => {
@@ -50,6 +58,26 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   useEffect(() => {
     if (user?.id) {
       fetchAccounts()
+    }
+  }, [user?.id])
+
+  // Handle initial loading state - show for a brief moment to cover initialization
+  useEffect(() => {
+    if (user?.id) {
+      // Start exit animation after 3.5 seconds
+      const exitTimer = setTimeout(() => {
+        setLoadingExit(true)
+      }, 3500)
+
+      // Remove loading screen after exit animation completes
+      const removeTimer = setTimeout(() => {
+        setInitialLoading(false)
+      }, 4500) // Extra 1 second for exit animation
+
+      return () => {
+        clearTimeout(exitTimer)
+        clearTimeout(removeTimer)
+      }
     }
   }, [user?.id])
 
@@ -116,7 +144,140 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
   return (
     <Layout user={user} userRole={userRole}>
-      <div style={{ padding: '32px', maxWidth: '100%', width: '100%', minHeight: 'calc(100vh - 64px)' }}>
+      {/* CSS Animations for loading screen */}
+      <style jsx>{`
+        @keyframes pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-10px); }
+        }
+
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(30px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @keyframes bounce {
+          0%, 80%, 100% {
+            transform: scale(0.8);
+            opacity: 0.5;
+          }
+          40% {
+            transform: scale(1.2);
+            opacity: 1;
+          }
+        }
+
+      `}</style>
+
+      {initialLoading ? (
+        // Gentle loading animation for dashboard initialization
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: colorSystem.background,
+            zIndex: 10
+          }}
+        >
+          {/* Animated Logo/Icon */}
+          <div
+            style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: colorSystem.gradients.accent,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '24px',
+              animation: loadingExit ? 'none' : 'pulse 2s ease-in-out infinite, float 3s ease-in-out infinite',
+              transform: loadingExit ? 'translateY(-100px)' : 'translateY(0)',
+              opacity: loadingExit ? 0 : 1,
+              transition: loadingExit ? 'transform 0.6s ease-in, opacity 0.6s ease-in' : 'none'
+            }}
+          >
+            <DollarSign size={36} color={colorSystem.colors.white} />
+          </div>
+
+          {/* Welcome Text */}
+          <h2
+            style={{
+              fontSize: '24px',
+              fontWeight: '600',
+              color: colorSystem.textPrimary,
+              marginBottom: '8px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 0.6s both',
+              transform: loadingExit ? 'translateY(-30px)' : 'translateY(0)',
+              opacity: loadingExit ? 0 : 1,
+              transition: loadingExit ? 'transform 0.4s ease-in 0.1s, opacity 0.4s ease-in 0.1s' : 'none'
+            }}
+          >
+            Welcome back, {user?.email?.split('@')[0]}
+          </h2>
+
+          {/* Subtitle */}
+          <p
+            style={{
+              fontSize: '16px',
+              color: colorSystem.textSecondary,
+              marginBottom: '32px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 1s both',
+              transform: loadingExit ? 'translateY(-30px)' : 'translateY(0)',
+              opacity: loadingExit ? 0 : 1,
+              transition: loadingExit ? 'transform 0.4s ease-in 0.2s, opacity 0.4s ease-in 0.2s' : 'none'
+            }}
+          >
+            Preparing your financial dashboard...
+          </p>
+
+          {/* Animated Progress Dots */}
+          <div
+            style={{
+              display: 'flex',
+              gap: '8px',
+              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 1.3s both',
+              transform: loadingExit ? 'translateY(100px)' : 'translateY(0)',
+              opacity: loadingExit ? 0 : 1,
+              transition: loadingExit ? 'transform 0.5s ease-in 0.3s, opacity 0.5s ease-in 0.3s' : 'none'
+            }}
+          >
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                style={{
+                  width: '12px',
+                  height: '12px',
+                  borderRadius: '50%',
+                  background: colorSystem.accentGold,
+                  animation: loadingExit ? 'none' : `bounce 1.4s ease-in-out ${i * 0.2}s infinite`
+                }}
+              />
+            ))}
+          </div>
+
+        </div>
+      ) : (
+        <div style={{ padding: '32px', maxWidth: '100%', width: '100%', minHeight: 'calc(100vh - 64px)' }}>
         {/* Header */}
         <div style={{ marginBottom: '24px' }}>
           <h1 style={{
@@ -124,12 +285,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             fontWeight: '600',
             marginBottom: '4px',
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-            color: isDarkMode ? '#ffffff' : '#111827'
+            color: colorSystem.textPrimary
           }}>
             Good morning, {user?.email?.split('@')[0]}
           </h1>
           <p style={{
-            color: isDarkMode ? '#d1d5db' : '#6b7280',
+            color: colorSystem.textSecondary,
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
             fontSize: '14px'
           }}>
@@ -146,25 +307,25 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         }}>
           {/* Total Balance */}
           <div style={{
-            background: isDarkMode ? '#2563eb' : 'white',
+            background: colorSystem.surface,
             borderRadius: '12px',
             padding: '20px',
             boxShadow: isDarkMode
-              ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-              : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-            border: isDarkMode ? '1px solid #3b82f6' : '1px solid #e5e7eb',
+              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            border: isDarkMode ? '1px solid colors.primary[500]' : '1px solid colors.neutral[200]',
             position: 'relative',
             overflow: 'hidden'
           }}>
             <GuillocheCard variant="primary" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Balance</h3>
-              <DollarSign size={18} color="#41EFCB" />
+              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Balance</h3>
+              <DollarSign size={18} color="colorSystem.colors.accent.mint" />
             </div>
             <p style={{
               fontSize: '28px',
               fontWeight: '700',
-              color: isDarkMode ? '#ffffff' : '#111827',
+              color: colorSystem.textPrimary,
               margin: '4px 0 12px 0',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
               position: 'relative',
@@ -172,7 +333,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {formatCurrency(totalBalance)}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
               <TrendingUp size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>+2.5% this month</span>
             </div>
@@ -180,25 +341,25 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
           {/* Connected Accounts */}
           <div style={{
-            background: isDarkMode ? '#2563eb' : 'white',
+            background: colorSystem.surface,
             borderRadius: '12px',
             padding: '20px',
             boxShadow: isDarkMode
-              ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-              : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-            border: isDarkMode ? '1px solid #8b5cf6' : '1px solid #e5e7eb',
+              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            border: isDarkMode ? '1px solid #8b5cf6' : '1px solid colors.neutral[200]',
             position: 'relative',
             overflow: 'hidden'
           }}>
             <GuillocheCard variant="secondary" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Accounts</h3>
-              <CreditCard size={18} color="#F9DC4E" />
+              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Accounts</h3>
+              <CreditCard size={18} color="colorSystem.colors.accent.gold" />
             </div>
             <p style={{
               fontSize: '28px',
               fontWeight: '700',
-              color: isDarkMode ? '#ffffff' : '#111827',
+              color: colorSystem.textPrimary,
               margin: '4px 0 12px 0',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
               position: 'relative',
@@ -206,7 +367,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {accounts.length}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
               <ArrowUpRight size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Connected</span>
             </div>
@@ -214,25 +375,25 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
           {/* Savings Goal */}
           <div style={{
-            background: isDarkMode ? '#059669' : 'white',
+            background: isDarkMode ? '#059669' : 'colorSystem.colors.white',
             borderRadius: '12px',
             padding: '20px',
             boxShadow: isDarkMode
-              ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-              : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-            border: isDarkMode ? '1px solid #10b981' : '1px solid #e5e7eb',
+              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            border: isDarkMode ? '1px solid colorSystem.colors.status.success.border' : '1px solid colors.neutral[200]',
             position: 'relative',
             overflow: 'hidden'
           }}>
             <GuillocheCard variant="accent" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Savings Goal</h3>
-              <PiggyBank size={18} color="#7AEF43" />
+              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Savings Goal</h3>
+              <PiggyBank size={18} color="colorSystem.colors.accent.lime" />
             </div>
             <p style={{
               fontSize: '28px',
               fontWeight: '700',
-              color: isDarkMode ? '#ffffff' : '#111827',
+              color: colorSystem.textPrimary,
               margin: '4px 0 12px 0',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
               position: 'relative',
@@ -240,7 +401,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               73%
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
               <TrendingUp size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>$2,190 of $3,000</span>
             </div>
@@ -250,12 +411,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         {/* Accounts Section */}
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827' }}>Your Accounts</h2>
+            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Your Accounts</h2>
             {accounts.length > 0 && (
-              <PlaidLink
+              <PlaidLinkWithModal
                 userId={user.id}
                 onSuccess={handlePlaidSuccess}
                 onExit={handlePlaidExit}
+                onOpen={openPlaidLink || undefined}
               />
             )}
           </div>
@@ -264,57 +426,57 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <div style={{ 
               textAlign: 'center', 
               padding: '32px',
-              background: 'white',
+              background: 'colorSystem.colors.white',
               borderRadius: '12px',
-              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-              border: '1px solid #e5e7eb'
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              border: '1px solid colors.neutral[200]'
             }}>
               <div style={{
                 display: 'inline-block',
                 width: '32px',
                 height: '32px',
-                border: '3px solid #f3f4f6',
-                borderTop: '3px solid #3b82f6',
+                border: '3px solid colors.neutral[100]',
+                borderTop: '3px solid colors.primary[500]',
                 borderRadius: '50%',
                 animation: 'spin 1s linear infinite'
               }} />
               <p style={{ 
                 marginTop: '16px', 
-                color: '#6b7280',
+                color: 'colors.neutral[500]',
                 fontSize: '14px',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>Loading accounts...</p>
             </div>
           ) : accounts.length === 0 ? (
             <div style={{
-              background: isDarkMode ? '#3F0648' : 'white',
+              background: isDarkMode ? '#3F0648' : 'colorSystem.colors.white',
               borderRadius: '12px',
               padding: '36px 24px',
-              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              border: isDarkMode ? '1px solid y' : '1px solid colors.neutral[200]',
               textAlign: 'center'
             }}>
               <div style={{
                 width: '80px',
                 height: '80px',
-                background: '#f8fafc',
+                background: 'y',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto 24px'
               }}>
-                <Link size={36} color="#3b82f6" />
+                <Link size={36} color="colors.primary[500]" />
               </div>
               <h3 style={{ 
                 fontSize: '18px', 
                 fontWeight: '600', 
                 marginBottom: '8px',
-                color: isDarkMode ? '#ffffff' : '#111827',
+                color: colorSystem.textPrimary,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>No accounts connected</h3>
               <p style={{ 
-                color: '#6b7280', 
+                color: 'colors.neutral[500]', 
                 marginBottom: '20px',
                 fontSize: '14px',
                 lineHeight: '1.5',
@@ -322,10 +484,11 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }}>
                 Connect your bank accounts to start tracking your finances and get insights into your spending.
               </p>
-              <PlaidLink
+              <PlaidLinkWithModal
                 userId={user.id}
                 onSuccess={handlePlaidSuccess}
                 onExit={handlePlaidExit}
+                onOpen={openPlaidLink || undefined}
               />
             </div>
           ) : (
@@ -336,13 +499,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {accounts.slice(0, 4).map((account: any) => (
                 <div key={account.id} style={{
-                  background: isDarkMode ? '#374151' : 'white',
+                  background: isDarkMode ? '#374151' : 'colorSystem.colors.white',
                   borderRadius: '12px',
                   padding: '20px',
                   boxShadow: isDarkMode
-                    ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-                    : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-                  border: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb',
+                    ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                    : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
                   position: 'relative',
                   overflow: 'hidden',
                   width: '250px',
@@ -363,7 +526,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                           height: '48px',
                           borderRadius: '6px',
                           objectFit: 'contain',
-                          background: 'white',
+                          background: 'colorSystem.colors.white',
                           padding: '4px'
                         }}
                         onError={(e) => {
@@ -374,14 +537,14 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       />
                     )}
                     <div style={{ flex: 1 }}>
-                      <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827', fontSize: '16px' }}>{account.account_name}</h3>
+                      <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>{account.account_name}</h3>
                     </div>
                     <span style={{
                       fontSize: '11px',
                       padding: '4px 8px',
-                      background: isDarkMode ? '#4b5563' : '#f1f5f9',
+                      background: isDarkMode ? 'colors.neutral[600]' : 'y',
                       borderRadius: '12px',
-                      color: isDarkMode ? '#d1d5db' : '#64748b',
+                      color: isDarkMode ? 'colors.neutral[300]' : 'y',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                       fontWeight: '500'
                     }}>
@@ -393,11 +556,11 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                     fontWeight: '700',
                     margin: '8px 0',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-                    color: isDarkMode ? '#ffffff' : '#111827'
+                    color: colorSystem.textPrimary
                   }}>
                     {formatCurrency(account.balance_available || 0)}
                   </p>
-                  <p style={{ fontSize: '13px', color: isDarkMode ? '#d1d5db' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                  <p style={{ fontSize: '13px', color: colorSystem.textSecondary, margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
                     {account.institution_display_name || account.institution_name}
                   </p>
                 </div>
@@ -405,13 +568,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               {accounts.length > 4 && (
                 <div
                   style={{
-                    background: isDarkMode ? '#374151' : 'white',
+                    background: isDarkMode ? '#374151' : 'colorSystem.colors.white',
                     borderRadius: '12px',
                     padding: '20px',
                     boxShadow: isDarkMode
-                      ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-                      : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-                    border: isDarkMode ? '2px dashed #4b5563' : '2px dashed #e5e7eb',
+                      ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                      : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                    border: isDarkMode ? '2px dashed colors.neutral[600]' : '2px dashed colors.neutral[200]',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -431,23 +594,23 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-2px)'
-                    e.currentTarget.style.borderColor = isDarkMode ? '#6b7280' : '#d1d5db'
+                    e.currentTarget.style.borderColor = isDarkMode ? 'colors.neutral[500]' : 'colors.neutral[300]'
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = 'translateY(0)'
-                    e.currentTarget.style.borderColor = isDarkMode ? '#4b5563' : '#e5e7eb'
+                    e.currentTarget.style.borderColor = colorSystem.border
                   }}
                 >
                   <ChevronRight
                     size={24}
-                    color={isDarkMode ? '#9ca3af' : '#6b7280'}
+                    color={colorSystem.textSecondary}
                     style={{ marginBottom: '8px' }}
                   />
                   <p
                     style={{
                       fontSize: '14px',
                       fontWeight: '600',
-                      color: isDarkMode ? '#d1d5db' : '#6b7280',
+                      color: colorSystem.textSecondary,
                       margin: 0,
                       textAlign: 'center',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -458,7 +621,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   <p
                     style={{
                       fontSize: '12px',
-                      color: isDarkMode ? '#9ca3af' : '#9ca3af',
+                      color: isDarkMode ? 'colors.neutral[400]' : 'colors.neutral[400]',
                       margin: '4px 0 0 0',
                       textAlign: 'center',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -474,23 +637,32 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
         {/* Recent Transactions */}
         <div style={{ marginTop: '32px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827' }}>Recent Transactions</h2>
+          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Recent Transactions</h2>
           <div style={{
-            background: isDarkMode ? '#374151' : 'white',
+            background: colorSystem.surface,
             borderRadius: '12px',
-            boxShadow: isDarkMode
-              ? '0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -1px rgb(0 0 0 / 0.2)'
-              : '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-            border: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+            border: `1px solid ${colorSystem.border}`,
             overflow: 'hidden'
           }}>
             {recentTransactions.map((transaction, index) => (
               <div key={transaction.id} style={{
                 padding: '16px 20px',
                 borderBottom: index !== recentTransactions.length - 1
-                  ? (isDarkMode ? '1px solid #4b5563' : '1px solid #f1f5f9')
+                  ? `1px solid ${colorSystem.border}`
                   : 'none',
-                background: isDarkMode ? '#374151' : 'white'
+                background: index % 2 === 0
+                  ? colorSystem.surface
+                  : isDarkMode ? '#4b5563' : '#f9fafb', // Alternating row colors
+                transition: 'background-color 0.2s ease'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f3f4f6'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = index % 2 === 0
+                  ? colorSystem.surface
+                  : isDarkMode ? '#4b5563' : '#f9fafb'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -501,12 +673,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: transaction.amount > 0 ? '#dcfce7' : '#fee2e2'
+                      background: transaction.amount > 0 ? colorSystem.success.background : colorSystem.error.background
                     }}>
                       {transaction.amount > 0 ? (
-                        <ArrowDownRight size={20} color="#16a34a" />
+                        <ArrowDownRight size={20} color={colorSystem.success.text} />
                       ) : (
-                        <ArrowUpRight size={20} color="#dc2626" />
+                        <ArrowUpRight size={20} color={colorSystem.error.text} />
                       )}
                     </div>
                     <div>
@@ -514,12 +686,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                         fontWeight: '600', 
                         margin: 0, 
                         fontSize: '15px',
-                        color: isDarkMode ? '#ffffff' : '#111827',
+                        color: colorSystem.textPrimary,
                         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                       }}>{transaction.description}</p>
                       <p style={{
                         fontSize: '13px',
-                        color: isDarkMode ? '#d1d5db' : '#6b7280',
+                        color: colorSystem.textSecondary,
                         margin: '2px 0 0 0',
                         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                       }}>{transaction.category}</p>
@@ -528,7 +700,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   <div style={{ textAlign: 'right' }}>
                     <p style={{
                       fontWeight: '700',
-                      color: transaction.amount > 0 ? '#16a34a' : '#dc2626',
+                      color: transaction.amount > 0 ? colorSystem.success.text : colorSystem.error.text,
                       margin: 0,
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                       fontSize: '15px'
@@ -537,7 +709,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                     </p>
                     <p style={{
                       fontSize: '12px',
-                      color: isDarkMode ? '#9ca3af' : '#9ca3af',
+                      color: colorSystem.textSecondary,
                       margin: '2px 0 0 0',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                     }}>{transaction.date}</p>
@@ -547,7 +719,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             ))}
           </div>
         </div>
-      </div>
+        </div>
+      )}
     </Layout>
   )
 }
