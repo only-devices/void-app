@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Layout } from '../components/Layout'
 import { GuillocheCard } from '../components/GuillochePatterns'
+import PlaidLink from '../components/PlaidLink'
 import { createClient } from '../utils/supabase/client'
 
 interface DashboardProps {
@@ -73,9 +74,14 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }
 
-  const handlePlaidLink = () => {
-    console.log('Opening Plaid Link...')
-    // This will be implemented with actual Plaid Link in Phase 2
+  const handlePlaidSuccess = (item_id: string, accounts: number) => {
+    console.log('Plaid Link successful:', { item_id, accounts })
+    // Refresh accounts after successful link
+    fetchAccounts()
+  }
+
+  const handlePlaidExit = () => {
+    console.log('Plaid Link exited')
   }
 
   const formatCurrency = (amount: number) => {
@@ -139,7 +145,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <GuillocheCard variant="primary" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
               <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Balance</h3>
-              <DollarSign size={18} color="#3b82f6" />
+              <DollarSign size={18} color="#41EFCB" />
             </div>
             <p style={{
               fontSize: '28px',
@@ -152,7 +158,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {formatCurrency(totalBalance)}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#10b981' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
               <TrendingUp size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>+2.5% this month</span>
             </div>
@@ -160,7 +166,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
           {/* Connected Accounts */}
           <div style={{
-            background: isDarkMode ? '#7c3aed' : 'white',
+            background: isDarkMode ? '#2563eb' : 'white',
             borderRadius: '12px',
             padding: '20px',
             boxShadow: isDarkMode
@@ -173,7 +179,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <GuillocheCard variant="secondary" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Accounts</h3>
-              <CreditCard size={18} color="#8b5cf6" />
+              <CreditCard size={18} color="#F9DC4E" />
             </div>
             <p style={{
               fontSize: '28px',
@@ -186,7 +192,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {accounts.length}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#3b82f6' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
               <ArrowUpRight size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Connected</span>
             </div>
@@ -207,7 +213,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <GuillocheCard variant="accent" className="absolute inset-0" />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? '#e2e8f0' : '#6b7280', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Savings Goal</h3>
-              <PiggyBank size={18} color="#10b981" />
+              <PiggyBank size={18} color="#7AEF43" />
             </div>
             <p style={{
               fontSize: '28px',
@@ -220,7 +226,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               73%
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: '#10b981' }}>
+            <div style={{ display: 'flex', alignItems: 'center', color: '#B4FAE8' }}>
               <TrendingUp size={14} style={{ marginRight: '6px' }} />
               <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>$2,190 of $3,000</span>
             </div>
@@ -231,29 +237,11 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         <div style={{ marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
             <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: isDarkMode ? '#ffffff' : '#111827' }}>Your Accounts</h2>
-            <button
-              onClick={handlePlaidLink}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                background: '#3b82f6',
-                color: 'white',
-                padding: '8px 16px',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: '500',
-                cursor: 'pointer',
-                transition: 'background 0.2s',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-                fontSize: '14px'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.background = '#2563eb'}
-              onMouseLeave={(e) => e.currentTarget.style.background = '#3b82f6'}
-            >
-              <Plus size={16} />
-              <span>Link Account</span>
-            </button>
+            <PlaidLink
+              userId={user.id}
+              onSuccess={handlePlaidSuccess}
+              onExit={handlePlaidExit}
+            />
           </div>
 
           {loading ? (
@@ -283,11 +271,11 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             </div>
           ) : accounts.length === 0 ? (
             <div style={{
-              background: 'white',
+              background: isDarkMode ? '#3F0648' : 'white',
               borderRadius: '12px',
               padding: '36px 24px',
               boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-              border: '1px solid #e5e7eb',
+              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
               textAlign: 'center'
             }}>
               <div style={{
@@ -318,25 +306,11 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }}>
                 Connect your bank accounts to start tracking your finances and get insights into your spending.
               </p>
-              <button
-                onClick={handlePlaidLink}
-                style={{
-                  background: '#3b82f6',
-                  color: 'white',
-                  padding: '12px 24px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  fontWeight: '500',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  transition: 'background 0.2s',
-                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.background = '#2563eb'}
-                onMouseLeave={(e) => e.currentTarget.style.background = '#3b82f6'}
-              >
-                Connect Your First Account
-              </button>
+              <PlaidLink
+                userId={user.id}
+                onSuccess={handlePlaidSuccess}
+                onExit={handlePlaidExit}
+              />
             </div>
           ) : (
             <div style={{ 

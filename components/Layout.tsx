@@ -82,15 +82,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           <div style={{ padding: '32px' }}>
             <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Your Accounts</h1>
             <div style={{
-              background: 'white',
-              borderRadius: '16px',
-              padding: '32px',
-              textAlign: 'center',
-              boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+              background: isDarkMode ? '#3F0648' : 'white',
+              borderRadius: '12px',
+              padding: '36px 24px',
+              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
+              textAlign: 'center'
             }}>
               <CreditCard size={48} color="#A3A3FF" style={{ margin: '0 auto 16px' }} />
               <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Accounts Page</h3>
-              <p style={{ color: '#6b7280', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Connect and manage your bank accounts here.</p>
+              <p style={{ color: isDarkMode ? '#d1d5db' : '#64748b', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Connect and manage your bank accounts here.</p>
             </div>
           </div>
         )
@@ -99,15 +100,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           <div style={{ padding: '32px' }}>
             <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions</h1>
             <div style={{
-              background: 'white',
-              borderRadius: '16px',
-              padding: '32px',
-              textAlign: 'center',
-              boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+              background: isDarkMode ? '#3F0648' : 'white',
+              borderRadius: '12px',
+              padding: '36px 24px',
+              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
+              textAlign: 'center'
             }}>
               <TrendingUp size={48} color="#51D2FB" style={{ margin: '0 auto 16px' }} />
               <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions Page</h3>
-              <p style={{ color: '#6b7280', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>View and categorize your transactions here.</p>
+              <p style={{ color: isDarkMode ? '#d1d5db' : '#64748b', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>View and categorize your transactions here.</p>
             </div>
           </div>
         )
@@ -116,15 +118,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           <div style={{ padding: '32px' }}>
             <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Settings</h1>
             <div style={{
-              background: 'white',
-              borderRadius: '16px',
-              padding: '32px',
-              textAlign: 'center',
-              boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+              background: isDarkMode ? '#3F0648' : 'white',
+              borderRadius: '12px',
+              padding: '36px 24px',
+              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
+              textAlign: 'center'
             }}>
               <Settings size={48} color="#42F0CD" style={{ margin: '0 auto 16px' }} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Settings Page</h3>
-              <p style={{ color: '#6b7280', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage your account preferences here.</p>
+              <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions Page</h3>
+              <p style={{ color: isDarkMode ? '#d1d5db' : '#64748b', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage your account preferences here.</p>
             </div>
           </div>
         )
@@ -133,15 +136,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           <div style={{ padding: '32px' }}>
             <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Admin Panel</h1>
             <div style={{
-              background: 'white',
-              borderRadius: '16px',
-              padding: '32px',
-              textAlign: 'center',
-              boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+              background: isDarkMode ? '#3F0648' : 'white',
+              borderRadius: '12px',
+              padding: '36px 24px',
+              boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+              border: isDarkMode ? '1px solid #8E28A3' : '1px solid #e5e7eb',
+              textAlign: 'center'
             }}>
               <Shield size={48} color="#EE99FF" style={{ margin: '0 auto 16px' }} />
               <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Admin Panel</h3>
-              <p style={{ color: '#6b7280', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage users and system settings here.</p>
+              <p style={{ color: isDarkMode ? '#d1d5db' : '#64748b', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage users and system settings here.</p>
             </div>
           </div>
         )

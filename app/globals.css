@@ -7,39 +7,11 @@
   html {
     font-family: 'Inter', system-ui, sans-serif;
   }
-  
-  body {
-    @apply antialiased;
-  }
-}
-
-/* Custom scrollbar styles */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-gray-100 dark:bg-royal-purple-800;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-gray-400 dark:bg-royal-purple-600 rounded-full;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-500 dark:bg-royal-purple-500;
 }
 
 /* Smooth transitions for theme switching */
 * {
   transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
-}
-
-/* Custom focus styles */
-@layer utilities {
-  .focus-ring {
-    @apply focus:outline-none focus:ring-2 focus:ring-royal-purple-500 focus:ring-offset-2 dark:focus:ring-offset-royal-purple-900;
-  }
 }
 
 /* Typography improvements */

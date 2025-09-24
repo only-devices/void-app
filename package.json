@@ -11,10 +11,11 @@
   "dependencies": {
     "@supabase/ssr": "^0.5.1",
     "@supabase/supabase-js": "^2.45.4",
+    "lucide-react": "^0.263.1",
     "next": "^15.4.0",
+    "plaid": "^38.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "lucide-react": "^0.263.1",
     "react-plaid-link": "^3.3.2"
   },
   "devDependencies": {
