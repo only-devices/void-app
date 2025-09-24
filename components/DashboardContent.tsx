@@ -178,6 +178,28 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           }
         }
 
+        /* Merged fadeOut keyframes to avoid nested styled-jsx */
+        @keyframes fadeOutUp {
+          from {
+            opacity: 1;
+            transform: translateY(0);
+          }
+          to {
+            opacity: 0;
+            transform: translateY(-30px);
+          }
+        }
+
+        @keyframes fadeOutDown {
+          from {
+            opacity: 1;
+            transform: translateY(0);
+          }
+          to {
+            opacity: 0;
+            transform: translateY(100px);
+          }
+        }
       `}</style>
 
       {initialLoading ? (
@@ -194,7 +216,9 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             alignItems: 'center',
             justifyContent: 'center',
             background: colorSystem.background,
-            zIndex: 10
+            zIndex: 10,
+            opacity: loadingExit ? 0 : 1,
+            transition: loadingExit ? 'opacity 0.8s ease-out 0.5s' : 'none'
           }}
         >
           {/* Animated Logo/Icon */}
@@ -217,64 +241,62 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <DollarSign size={36} color={colorSystem.colors.white} />
           </div>
 
-          {/* Welcome Text */}
-          <h2
+            {/* Welcome Text */}
+            <h2
             style={{
               fontSize: '24px',
               fontWeight: '600',
               color: colorSystem.textPrimary,
               marginBottom: '8px',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 0.6s both',
-              transform: loadingExit ? 'translateY(-30px)' : 'translateY(0)',
-              opacity: loadingExit ? 0 : 1,
-              transition: loadingExit ? 'transform 0.4s ease-in 0.1s, opacity 0.4s ease-in 0.1s' : 'none'
+              animation: loadingExit
+              ? 'fadeOutUp 0.4s ease-in 0.1s both'
+              : 'fadeInUp 0.6s ease-out 0.6s both',
             }}
-          >
+            >
             Welcome back, {user?.email?.split('@')[0]}
-          </h2>
+            </h2>
 
-          {/* Subtitle */}
-          <p
+            {/* Subtitle */}
+            <p
             style={{
               fontSize: '16px',
               color: colorSystem.textSecondary,
               marginBottom: '32px',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 1s both',
-              transform: loadingExit ? 'translateY(-30px)' : 'translateY(0)',
-              opacity: loadingExit ? 0 : 1,
-              transition: loadingExit ? 'transform 0.4s ease-in 0.2s, opacity 0.4s ease-in 0.2s' : 'none'
+              animation: loadingExit
+              ? 'fadeOutUp 0.4s ease-in 0.2s both'
+              : 'fadeInUp 0.6s ease-out 1s both',
             }}
-          >
+            >
             Preparing your financial dashboard...
-          </p>
+            </p>
 
-          {/* Animated Progress Dots */}
-          <div
+            {/* Animated Progress Dots */}
+            <div
             style={{
               display: 'flex',
               gap: '8px',
-              animation: loadingExit ? 'none' : 'fadeInUp 0.6s ease-out 1.3s both',
-              transform: loadingExit ? 'translateY(100px)' : 'translateY(0)',
-              opacity: loadingExit ? 0 : 1,
-              transition: loadingExit ? 'transform 0.5s ease-in 0.3s, opacity 0.5s ease-in 0.3s' : 'none'
+              animation: loadingExit
+              ? 'fadeOutDown 0.5s ease-in 0.3s both'
+              : 'fadeInUp 0.6s ease-out 1.3s both',
             }}
-          >
+            >
             {[0, 1, 2].map((i) => (
               <div
-                key={i}
-                style={{
-                  width: '12px',
-                  height: '12px',
-                  borderRadius: '50%',
-                  background: colorSystem.accentGold,
-                  animation: loadingExit ? 'none' : `bounce 1.4s ease-in-out ${i * 0.2}s infinite`
-                }}
+              key={i}
+              style={{
+                width: '12px',
+                height: '12px',
+                borderRadius: '50%',
+                background: colorSystem.accentGold,
+                animation: loadingExit
+                ? 'none'
+                : `bounce 1.4s ease-in-out ${i * 0.2}s infinite`
+              }}
               />
             ))}
-          </div>
-
+            </div>
         </div>
       ) : (
         <div style={{ padding: '32px', maxWidth: '100%', width: '100%', minHeight: 'calc(100vh - 64px)' }}>
