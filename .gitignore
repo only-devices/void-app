@@ -37,3 +37,4 @@ coverage/
 
 # Optional: next.js cache
 .next/cache/
+.claude/settings.local.json

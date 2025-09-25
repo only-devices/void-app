@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { Layout } from '../components/Layout'
 import { GuillocheCard } from '../components/GuillochePatterns'
-import PlaidLinkWithModal from '../components/PlaidLinkWithModal'
+import PlaidLink from '../components/PlaidLink'
 import { useGlobalPlaidLink } from '../components/GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
@@ -432,16 +432,16 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
         {/* Accounts Section */}
         <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '48px', marginBottom: '24px' }}>
             <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Your Accounts</h2>
-            {accounts.length > 0 && (
-              <PlaidLinkWithModal
-                userId={user.id}
-                onSuccess={handlePlaidSuccess}
-                onExit={handlePlaidExit}
-                onOpen={openPlaidLink || undefined}
-              />
-            )}
+            <PlaidLink
+              userId={user.id}
+              onSuccess={handlePlaidSuccess}
+              onExit={handlePlaidExit}
+              onOpen={openPlaidLink || undefined}
+              modal={true}
+              autoCreateToken={false}
+            />
           </div>
 
           {loading ? (
@@ -506,11 +506,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }}>
                 Connect your bank accounts to start tracking your finances and get insights into your spending.
               </p>
-              <PlaidLinkWithModal
+              <PlaidLink
                 userId={user.id}
                 onSuccess={handlePlaidSuccess}
                 onExit={handlePlaidExit}
                 onOpen={openPlaidLink || undefined}
+                modal={true}
+                autoCreateToken={false}
               />
             </div>
           ) : (
@@ -521,7 +523,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             }}>
               {accounts.slice(0, 4).map((account: any) => (
                 <div key={account.id} style={{
-                  background: isDarkMode ? '#374151' : 'colorSystem.colors.white',
+                  background: colorSystem.surface,
                   borderRadius: '12px',
                   padding: '20px',
                   boxShadow: isDarkMode
@@ -530,12 +532,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
                   position: 'relative',
                   overflow: 'hidden',
-                  width: '250px',
+                  width: '280px',
                   flexShrink: 0
                 }}>
                   <GuillocheCard variant="primary" className="absolute inset-0" />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-                    {account.institution_logo && (
+                    {account.institution_logo ? (
                       <img
                         src={
                           account.institution_logo.startsWith('data:')
@@ -548,7 +550,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                           height: '48px',
                           borderRadius: '6px',
                           objectFit: 'contain',
-                          background: 'colorSystem.colors.white',
+                          background: colorSystem.colors.white,
                           padding: '4px'
                         }}
                         onError={(e) => {
@@ -557,18 +559,33 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                           ;(e.target as HTMLImageElement).style.display = 'none'
                         }}
                       />
+                    ) : (
+                      <div
+                        style={{
+                          width: '48px',
+                          height: '48px',
+                          borderRadius: '6px',
+                          background: isDarkMode ? '#374151' : colorSystem.colors.white,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '4px'
+                        }}
+                      >
+                        <PiggyBank size={32} color={colorSystem.textSecondary} />
+                      </div>
                     )}
                     <div style={{ flex: 1 }}>
                       <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>{account.account_name}</h3>
                     </div>
                     <span style={{
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      background: isDarkMode ? 'colors.neutral[600]' : 'y',
+                      fontSize: '12px',
+                      padding: '4px 10px',
+                      background: colorSystem.accentGoldLight,
                       borderRadius: '12px',
-                      color: isDarkMode ? 'colors.neutral[300]' : 'y',
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-                      fontWeight: '500'
+                      color: colorSystem.colors.darkGray,
+                      fontWeight: '500',
+                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                     }}>
                       ****{account.mask}
                     </span>

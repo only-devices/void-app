@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
+import { X, Check, CreditCard } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 
 // Simple token storage with expiration
@@ -88,15 +89,18 @@ interface PlaidLinkProps {
   autoCreateToken?: boolean // Control whether to automatically create token on mount
   onReady?: (openFunction: () => void) => void // Callback to expose the open function
   renderButton?: boolean // Control whether to render the button (default: true)
+  modal?: boolean // Whether to render as modal instead of inline button
+  onOpen?: () => void // Function to open the already-initialized PlaidLink (for modal mode)
 }
 
-export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken = true, onReady, renderButton = true }: PlaidLinkProps) {
+export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken = true, onReady, renderButton = true, modal = false, onOpen }: PlaidLinkProps) {
   const [linkToken, setLinkToken] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [isLayer, setIsLayer] = useState(false)
   const [profilePhone, setProfilePhone] = useState<string | null>(null)
   const [layerEligible, setLayerEligible] = useState<boolean | null>(null)
-  const [isDarkMode, setIsDarkMode] = useState(true)
+  const [isDarkMode] = useState(true)
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const hasAttemptedTokenCreation = useRef(false)
   const layerTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const isManualInitialization = useRef(false) // Track if Layer init was triggered manually
@@ -554,16 +558,32 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         console.log('Button showing "Checking Eligibility..." - isLayer:', isLayer, 'layerEligible:', layerEligible, 'autoCreateToken:', autoCreateToken)
         return 'Checking Eligibility...'
       }
-      if (layerEligible === false) return 'Connect Bank Account'
-      return 'Connect Bank Account (Layer)'
+      return '+ Connect'
     }
-    return 'Connect Bank Account'
+    return '+ Connect'
   }
 
   const handleButtonClick = () => {
-    // Simply open Plaid Link (Layer or standard)
-    // Phone number eligibility check has already happened during initialization
-    open()
+    if (modal) {
+      setIsModalOpen(true) // Open modal first
+    } else {
+      // Simply open Plaid Link (Layer or standard)
+      // Phone number eligibility check has already happened during initialization
+      open()
+    }
+  }
+
+  const handleModalOpen = () => {
+    setIsModalOpen(false) // Close modal first
+    if (modal && onOpen) {
+      onOpen() // Use the provided onOpen function for modal mode
+    } else {
+      open() // Use direct open for inline mode
+    }
+  }
+
+  const handleModalClose = () => {
+    setIsModalOpen(false)
   }
 
   // If renderButton is false, return null (no UI)
@@ -571,61 +591,248 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
     return null
   }
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <button
-        onClick={handleButtonClick}
-        disabled={!ready || loading || (isLayer && layerEligible === null)}
-        style={{
-          background: (!ready || loading || (isLayer && layerEligible === null)) ? '#9ca3af' : '#2563eb',
-          color: 'colorSystem.colors.neutral.white',
-          fontWeight: '500',
-          padding: '12px 24px',
-          borderRadius: '8px',
-          border: 'none',
-          cursor: (!ready || loading || (isLayer && layerEligible === null)) ? 'not-allowed' : 'pointer',
-          transition: 'all 0.2s ease',
-          fontSize: '16px',
-          width: '100%',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-        }}
-        onMouseEnter={(e) => {
-          if (!(!ready || loading || (isLayer && layerEligible === null))) {
-            e.currentTarget.style.background = '#1d4ed8'
-          }
-        }}
-        onMouseLeave={(e) => {
-          if (!(!ready || loading || (isLayer && layerEligible === null))) {
-            e.currentTarget.style.background = '#2563eb'
-          }
-        }}
-      >
-        {getButtonText()}
-      </button>
+  const renderModal = () => {
+    if (!isModalOpen) return null
 
-      {!ready && !loading && (
-        <button
-          onClick={() => createLinkToken()}
+    return (
+      <div style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+      }}>
+        {/* Backdrop */}
+        <div
+          onClick={handleModalClose}
           style={{
-            color: '#2563eb',
-            background: 'transparent',
+            position: 'absolute',
+            inset: 0,
+            background: colorSystem.colors.overlay.backdrop,
+            backdropFilter: 'blur(8px)'
+          }}
+        />
+
+        {/* Modal */}
+        <div style={{
+          position: 'relative',
+          width: '360px',
+          height: '608px',
+          borderRadius: '16px',
+          background: '#ffffff',
+          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden'
+        }}>
+          {/* Header with close button */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            padding: '16px 20px 0 20px'
+          }}>
+            <button
+              onClick={handleModalClose}
+              style={{
+                padding: '8px',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'transparent',
+                color: '#6b7280',
+                cursor: 'pointer',
+                transition: 'background-color 0.2s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = '#f3f4f6'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent'
+              }}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          {/* Content */}
+          <div style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '24px 32px 32px 32px',
+            textAlign: 'center'
+          }}>
+            {/* Icon */}
+            <div style={{
+              width: '72px',
+              height: '72px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 24px auto'
+            }}>
+              <CreditCard size={32} color="white" />
+            </div>
+
+            {/* Main heading */}
+            <h1 style={{
+              fontSize: '26px',
+              fontWeight: '700',
+              color: '#111827',
+              margin: '0 0 12px 0',
+              lineHeight: '1.2',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              Connect your account
+            </h1>
+
+            {/* Subheading */}
+            <p style={{
+              fontSize: '15px',
+              color: '#6b7280',
+              margin: '0 0 32px 0',
+              lineHeight: '1.5',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              Deficit uses Plaid to securely connect your bank accounts and provide you with insights into your spending.
+            </p>
+
+            {/* Benefits list */}
+            <div style={{
+              textAlign: 'left',
+              marginBottom: 'auto'
+            }}>
+              {[
+                'Read-only access to your accounts',
+                'Bank-level security and encryption',
+                'Automatic transaction categorization',
+                'Real-time balance and spending insights'
+              ].map((benefit, index) => (
+                <div key={index} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  marginBottom: '14px'
+                }}>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <Check size={12} color="white" />
+                  </div>
+                  <span style={{
+                    fontSize: '14px',
+                    color: '#374151',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {benefit}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Connect Account Button */}
+            <div style={{
+              width: '100%',
+              marginTop: '32px'
+            }}>
+              <button
+                onClick={handleModalOpen}
+                style={{
+                  background: '#2563eb',
+                  color: 'white',
+                  fontWeight: '500',
+                  padding: '12px 24px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  fontSize: '16px',
+                  width: '100%',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = '#1d4ed8'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = '#2563eb'
+                }}
+              >
+                Connect Account
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {modal && renderModal()}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <button
+          onClick={handleButtonClick}
+          disabled={!ready || loading || (isLayer && layerEligible === null)}
+          style={{
+            background: (!ready || loading || (isLayer && layerEligible === null)) ? '#9ca3af' : colorSystem.buttonPrimary.background,
+            color: 'white',
+            fontWeight: '500',
+            padding: '12px 24px',
+            borderRadius: '8px',
             border: 'none',
-            fontSize: '14px',
-            textDecoration: 'underline',
-            cursor: 'pointer',
-            padding: '8px',
+            cursor: (!ready || loading || (isLayer && layerEligible === null)) ? 'not-allowed' : 'pointer',
+            transition: 'all 0.2s ease',
+            fontSize: modal ? '14px' : '16px',
+            width: '100%',
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.color = '#1d4ed8'
+            if (!(!ready || loading || (isLayer && layerEligible === null))) {
+              e.currentTarget.style.background = colorSystem.buttonPrimary.backgroundHover
+            }
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.color = '#2563eb'
+            if (!(!ready || loading || (isLayer && layerEligible === null))) {
+              e.currentTarget.style.background = colorSystem.buttonPrimary.background
+            }
           }}
         >
-          Retry Token Creation
+          {getButtonText()}
         </button>
-      )}
-    </div>
+
+        {!modal && !ready && !loading && (
+          <button
+            onClick={() => createLinkToken()}
+            style={{
+              color: '#2563eb',
+              background: 'transparent',
+              border: 'none',
+              fontSize: '14px',
+              textDecoration: 'underline',
+              cursor: 'pointer',
+              padding: '8px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = '#1d4ed8'
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = '#2563eb'
+            }}
+          >
+            Retry Token Creation
+          </button>
+        )}
+      </div>
+    </>
   )
 }

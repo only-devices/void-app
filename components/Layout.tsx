@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { GuillocheBackground } from './GuillochePatterns'
 import { useColors } from '../hooks/useColors'
+import PlaidLink from './PlaidLink'
+import { useGlobalPlaidLink } from './GlobalPlaidLink'
 
 interface LayoutProps {
   children: React.ReactNode
@@ -36,6 +38,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
   const [activeNav, setActiveNav] = useState('dashboard')
   const [currentPage, setCurrentPage] = useState('dashboard')
+
+  // Use global PlaidLink context
+  const { openPlaidLink } = useGlobalPlaidLink()
 
   // Accounts management state
   const [accounts, setAccounts] = useState<any[]>([])
@@ -114,6 +119,17 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
     if (navId === 'accounts') {
       fetchAccountsData()
     }
+  }
+
+  // Plaid Link handlers
+  const handlePlaidSuccess = (item_id: string, accounts: number) => {
+    console.log('Plaid Link successful:', { item_id, accounts })
+    // Refresh accounts after successful link
+    fetchAccountsData()
+  }
+
+  const handlePlaidExit = () => {
+    console.log('Plaid Link exited')
   }
 
   // Handle account deletion
@@ -294,7 +310,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
               }}>
                 Your Accounts
               </h1>
-              <button
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                {user?.id && (
+                  <PlaidLink
+                    userId={user.id}
+                    onSuccess={handlePlaidSuccess}
+                    onExit={handlePlaidExit}
+                    onOpen={openPlaidLink || undefined}
+                    modal={true}
+                    autoCreateToken={false}
+                  />
+                )}
+                <button
                 onClick={() => fetchAccountsData(true)}
                 disabled={loading}
                 style={{
@@ -316,6 +343,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 <RefreshCw size={16} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
                 Refresh
               </button>
+              </div>
             </div>
 
             {loading ? (
@@ -475,7 +503,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                                 padding: '4px 10px',
                                 background: colorSystem.accentGoldLight,
                                 borderRadius: '12px',
-                                color: colorSystem.colors.white,
+                                color: colorSystem.colors.darkGray,
                                 fontWeight: '500',
                                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                               }}>
@@ -511,7 +539,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                                   fontSize: '16px',
                                   fontWeight: '600',
                                   margin: 0,
-                                  color: colorSystem.darkPurple,
+                                  color: colorSystem.accentGoldLight,
                                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                                 }}>
                                   {formatCurrency(account.balance_current)}
