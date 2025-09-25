@@ -6,9 +6,9 @@ import { GlobalPlaidLinkProvider } from '../components/GlobalPlaidLink'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Deficit - Personal Finance Dashboard',
-  description: 'Beautiful personal finance management powered by Plaid',
-  keywords: 'finance, banking, plaid, money, budgeting, financial planning, deficit',
+  title: 'Void',
+  description: 'Your finances don\'t have to be a black hole',
+  keywords: 'finance, banking, plaid, money, budgeting, financial planning, void app',
   authors: [{ name: 'Deficit' }],
 }
 

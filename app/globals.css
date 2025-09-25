@@ -57,7 +57,7 @@
 
 .sidebar.dark {
   background: var(--overlay-loading);
-  border-right-color: var(--color-primary-800);
+  border-right-color: var(--black);
 }
 
 .main-content {

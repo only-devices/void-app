@@ -685,7 +685,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
               lineHeight: '1.2',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
             }}>
-              Connect your account
+              Let's do this!
             </h1>
 
             {/* Subheading */}

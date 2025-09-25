@@ -700,18 +700,14 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                 borderBottom: index !== recentTransactions.length - 1
                   ? `1px solid ${colorSystem.border}`
                   : 'none',
-                background: index % 2 === 0
-                  ? colorSystem.surface
-                  : isDarkMode ? '#4b5563' : '#f9fafb', // Alternating row colors
+                background: isDarkMode ? '#374151' : '#f9fafb',
                 transition: 'background-color 0.2s ease'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f3f4f6'
+                e.currentTarget.style.background = isDarkMode ? '#4b5563' : '#f3f4f6'
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.background = index % 2 === 0
-                  ? colorSystem.surface
-                  : isDarkMode ? '#4b5563' : '#f9fafb'
+                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f9fafb'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -721,13 +717,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       borderRadius: '50%',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      background: transaction.amount > 0 ? colorSystem.success.background : colorSystem.error.background
+                      justifyContent: 'center'
                     }}>
-                      {transaction.amount > 0 ? (
-                        <ArrowDownRight size={20} color={colorSystem.success.text} />
+                      {transaction.amount < 0 ? (
+                        <ArrowDownRight size={20} color={colorSystem.warning.text} />
                       ) : (
-                        <ArrowUpRight size={20} color={colorSystem.error.text} />
+                        <ArrowUpRight size={20} color={colorSystem.success.text} />
                       )}
                     </div>
                     <div>

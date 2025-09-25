@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react'
 import { createClient } from '../utils/supabase/client'
 import { useRouter } from 'next/navigation'
+import { useColors } from '../hooks/useColors'
 
 export default function AuthSignIn() {
   const [email, setEmail] = useState('')
@@ -11,7 +12,25 @@ export default function AuthSignIn() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(true)
+  const [isHydrated, setIsHydrated] = useState(false)
+  const colorSystem = useColors(isDarkMode)
   const router = useRouter()
+
+  // Theme persistence - handle hydration mismatch
+  useEffect(() => {
+    setIsHydrated(true)
+    const savedTheme = localStorage.getItem('theme')
+
+    if (savedTheme === 'light') {
+      setIsDarkMode(false)
+      document.documentElement.classList.remove('dark')
+    } else {
+      // Default to dark mode (dark theme or no saved preference)
+      setIsDarkMode(true)
+      document.documentElement.classList.add('dark')
+    }
+  }, [])
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -64,9 +83,8 @@ export default function AuthSignIn() {
           return
         }
 
-        // User is valid and not deleted - proceed to dashboard
-        console.log('User is valid, proceeding to dashboard')
-        router.push('/dashboard')
+        // User is valid and not deleted - auth state change will handle showing dashboard
+        console.log('User is valid, auth state change will handle dashboard display')
       }
     } catch (err) {
       console.error('Sign-in error:', err)
@@ -76,43 +94,129 @@ export default function AuthSignIn() {
     }
   }
 
+  // Prevent hydration mismatch by showing consistent state until hydrated
+  if (!isHydrated) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #1c1c69 0%, #2b2b82 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px'
+      }}>
+        <div style={{ color: '#64748b', fontSize: '14px' }}>Loading...</div>
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-royal-purple-900 to-royal-purple-800 flex items-center justify-center p-4">
+    <div style={{
+      minHeight: '100vh',
+      background: isDarkMode
+        ? '#000000ff'
+        : 'linear-gradient(135deg, #f5f5ff 0%, #e5fcff 100%)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px'
+    }}>
       
-      <div className="w-full max-w-md relative z-10">
+      <div style={{
+        width: '100%',
+        maxWidth: '512px',
+        position: 'relative',
+        zIndex: 10
+      }}>
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-royal-purple-600 rounded-2xl mb-6 relative overflow-hidden">
-            <span className="font-bowery text-2xl font-bold text-royal-purple-100 relative z-10">$</span>
+        <div style={{
+          textAlign: 'center',
+          marginBottom: '32px'
+        }}>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '512px',
+            background: '#000000ff',
+            borderRadius: '16px',
+            marginBottom: '24px',
+            position: 'relative',
+            overflow: 'hidden'
+          }}>
+          <img src="/logos/app/void_text_black_full.png" />
           </div>
-          <h1 className="font-plaid-sans text-3xl font-bold text-colorSystem.colors.neutral.white mb-2">
-            Welcome to Deficit
-          </h1>
-          <p className="font-cern text-royal-purple-200">
-            Sign in to your financial dashboard
+          <p style={{
+            color: isDarkMode ? colorSystem.mediumGray : colorSystem.textSecondary,
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            Your finances don't have to be a black hole.
           </p>
-        </div>
+          </div>
 
         {/* Sign In Form */}
-        <div className="bg-colorSystem.colors.neutral.white/95 backdrop-blur-sm rounded-2xl p-8 shadow-2xl border border-colorSystem.colors.neutral.white/20 relative overflow-hidden">
-          
-          <form onSubmit={handleSignIn} className="space-y-6 relative z-10">
+        <div style={{
+          background: colorSystem.surface,
+          backdropFilter: 'blur(8px)',
+          borderRadius: '16px',
+          padding: '32px',
+          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
+          border: `2px solid ${colorSystem.border}`,
+          position: 'relative',
+          overflow: 'hidden'
+        }}>
+
+          <form onSubmit={handleSignIn} style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px',
+            position: 'relative',
+            zIndex: 10
+          }}>
             {/* Error Message */}
             {error && (
-              <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                color: colorSystem.error.text,
+                background: colorSystem.error.background,
+                padding: '12px',
+                borderRadius: '8px',
+                border: `1px solid ${colorSystem.error.border}`
+              }}>
                 <AlertCircle size={16} />
-                <span className="font-cern text-sm">{error}</span>
+                <span style={{
+                  fontSize: '14px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>{error}</span>
               </div>
             )}
 
             {/* Email Field */}
             <div>
-              <label htmlFor="email" className="block font-cern text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="email" style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: colorSystem.textPrimary,
+                marginBottom: '8px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
                 Email Address
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
+              <div style={{ position: 'relative' }}>
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  paddingLeft: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  pointerEvents: 'none'
+                }}>
+                  <Mail size={20} color={colorSystem.textSecondary} />
                 </div>
                 <input
                   id="email"
@@ -120,20 +224,59 @@ export default function AuthSignIn() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-royal-purple-500 focus:border-royal-purple-500 font-cern transition-colors"
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    paddingLeft: '40px',
+                    paddingRight: '12px',
+                    paddingTop: '12px',
+                    paddingBottom: '12px',
+                    border: `2px solid ${colorSystem.border}`,
+                    borderRadius: '8px',
+                    background: colorSystem.surface,
+                    color: colorSystem.textPrimary,
+                    fontSize: '16px',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                    transition: 'all 0.2s ease',
+                    outline: 'none'
+                  }}
                   placeholder="Enter your email"
+                  onFocus={(e) => {
+                    e.target.style.borderColor = colorSystem.accentGold
+                    e.target.style.boxShadow = `0 0 0 3px ${colorSystem.accentGold}33`
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = colorSystem.border
+                    e.target.style.boxShadow = 'none'
+                  }}
                 />
               </div>
             </div>
 
             {/* Password Field */}
             <div>
-              <label htmlFor="password" className="block font-cern text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="password" style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: colorSystem.textPrimary,
+                marginBottom: '8px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
                 Password
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+              <div style={{ position: 'relative' }}>
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  paddingLeft: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  pointerEvents: 'none'
+                }}>
+                  <Lock size={20} color={colorSystem.textSecondary} />
                 </div>
                 <input
                   id="password"
@@ -141,18 +284,59 @@ export default function AuthSignIn() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-royal-purple-500 focus:border-royal-purple-500 font-cern transition-colors"
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    paddingLeft: '40px',
+                    paddingRight: '48px',
+                    paddingTop: '12px',
+                    paddingBottom: '12px',
+                    border: `2px solid ${colorSystem.border}`,
+                    borderRadius: '8px',
+                    background: colorSystem.surface,
+                    color: colorSystem.textPrimary,
+                    fontSize: '16px',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                    transition: 'all 0.2s ease',
+                    outline: 'none'
+                  }}
                   placeholder="Enter your password"
+                  onFocus={(e) => {
+                    e.target.style.borderColor = colorSystem.accentGold
+                    e.target.style.boxShadow = `0 0 0 3px ${colorSystem.accentGold}33`
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = colorSystem.border
+                    e.target.style.boxShadow = 'none'
+                  }}
                 />
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    paddingRight: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: colorSystem.textSecondary
+                  }}
                   onClick={() => setShowPassword(!showPassword)}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = colorSystem.textPrimary
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = colorSystem.textSecondary
+                  }}
                 >
                   {showPassword ? (
-                    <EyeOff className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <EyeOff size={20} />
                   ) : (
-                    <Eye className="h-5 w-5 text-gray-400 hover:text-gray-600" />
+                    <Eye size={20} />
                   )}
                 </button>
               </div>
@@ -162,33 +346,96 @@ export default function AuthSignIn() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full relative overflow-hidden bg-gradient-to-r from-royal-purple-600 to-royal-purple-500 hover:from-royal-purple-700 hover:to-royal-purple-600 text-colorSystem.colors.neutral.white font-plaid-sans font-semibold py-3 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{
+                width: '100%',
+                position: 'relative',
+                overflow: 'hidden',
+                background: colorSystem.gradients.accent,
+                color: colorSystem.colors.white,
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                fontWeight: '600',
+                paddingTop: '12px',
+                paddingBottom: '12px',
+                paddingLeft: '16px',
+                paddingRight: '16px',
+                borderRadius: '8px',
+                border: 'none',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                transition: 'all 0.2s ease',
+                opacity: loading ? 0.5 : 1
+              }}
+              onMouseEnter={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.transform = 'translateY(-1px)'
+                  e.currentTarget.style.boxShadow = `0 10px 25px -5px ${colorSystem.accentGold}33`
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.transform = 'translateY(0px)'
+                  e.currentTarget.style.boxShadow = 'none'
+                }
+              }}
             >
-              <span className="relative z-10">
+              <span style={{ position: 'relative', zIndex: 10 }}>
                 {loading ? 'Signing In...' : 'Sign In'}
               </span>
             </button>
           </form>
 
           {/* Footer */}
-          <div className="mt-6 text-center relative z-10">
-            <p className="font-cern text-sm text-gray-600">
+          <div style={{
+            marginTop: '24px',
+            textAlign: 'center',
+            position: 'relative',
+            zIndex: 10
+          }}>
+            <p style={{
+              fontSize: '14px',
+              color: colorSystem.textSecondary,
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
               Don't have an account?{' '}
-              <button 
+              <button
                 onClick={() => router.push('/auth/signup')}
-                className="text-royal-purple-600 hover:text-royal-purple-700 font-medium"
+                style={{
+                  color: colorSystem.accentGold,
+                  fontWeight: '500',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = colorSystem.accentGoldLight
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = colorSystem.accentGold
+                }}
               >
-                Contact admin
+                Hit us up
               </button>
             </p>
           </div>
         </div>
 
         {/* Security Note */}
-        <div className="mt-6 text-center">
-          <p className="font-cern text-xs text-royal-purple-200 flex items-center justify-center space-x-2">
+        <div style={{
+          marginTop: '24px',
+          textAlign: 'center'
+        }}>
+          <p style={{
+            fontSize: '12px',
+            color: isDarkMode ? '#a5b4fc' : colorSystem.textSecondary,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
             <Lock size={12} />
-            <span>Secured with bank-level encryption</span>
+            <span>Secured with pretty good encryption, I think</span>
           </p>
         </div>
       </div>

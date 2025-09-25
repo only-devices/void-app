@@ -23,6 +23,7 @@ import {
 import { useColors } from '../hooks/useColors'
 import PlaidLink from './PlaidLink'
 import { useGlobalPlaidLink } from './GlobalPlaidLink'
+import { colors } from '../styles/colors'
 
 interface LayoutProps {
   children: React.ReactNode
@@ -200,19 +201,32 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
       // If refresh is requested, first update institution metadata from Plaid
       if (refreshInstitutions) {
         try {
+          // Create AbortController for timeout
+          const controller = new AbortController()
+          const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
+
           const response = await fetch('/api/plaid/refresh-institutions', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
-            }
+            },
+            signal: controller.signal
           })
+
+          clearTimeout(timeoutId)
 
           if (response.ok) {
             const result = await response.json()
             console.log('Institution refresh result:', result)
+          } else {
+            console.error('Institution refresh failed with status:', response.status)
           }
         } catch (error) {
-          console.error('Error refreshing institutions:', error)
+          if (error.name === 'AbortError') {
+            console.error('Institution refresh timed out after 30 seconds')
+          } else {
+            console.error('Error refreshing institutions:', error)
+          }
         }
       }
 
@@ -327,9 +341,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  padding: '10px 18px',
+                  padding: '8px 18px',
                   borderRadius: '8px',
-                  border: `2px solid ${colorSystem.border}`,
                   background: colorSystem.surface,
                   color: colorSystem.textPrimary,
                   cursor: loading ? 'not-allowed' : 'pointer',
@@ -338,6 +351,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   transition: 'all 0.2s ease',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = `${colorSystem.colors.mediumGray}`
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = `${colorSystem.surface}`
+            }}
               >
                 <RefreshCw size={16} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
                 Refresh
@@ -412,32 +431,32 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     <div style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '16px',
+                      justifyContent: 'space-between',
                       padding: '20px',
                       borderBottom: `2px solid ${colorSystem.border}`
                     }}>
-                      {institution.logo && (
-                        <img
-                          src={
-                            institution.logo.startsWith('data:')
-                              ? institution.logo
-                              : `data:image/png;base64,${institution.logo}`
-                          }
-                          alt={`${institution.name} logo`}
-                          style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '8px',
-                            objectFit: 'contain',
-                            background: colorSystem.colors.white,
-                            padding: '6px'
-                          }}
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none'
-                          }}
-                        />
-                      )}
-                      <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        {institution.logo && (
+                          <img
+                            src={
+                              institution.logo.startsWith('data:')
+                                ? institution.logo
+                                : `data:image/png;base64,${institution.logo}`
+                            }
+                            alt={`${institution.name} logo`}
+                            style={{
+                              width: '48px',
+                              height: '48px',
+                              borderRadius: '8px',
+                              objectFit: 'contain',
+                              background: colorSystem.colors.white,
+                              padding: '6px'
+                            }}
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none'
+                            }}
+                          />
+                        )}
                         <h3 style={{
                           fontSize: '18px',
                           fontWeight: '600',
@@ -447,15 +466,15 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                         }}>
                           {institution.name}
                         </h3>
-                        <p style={{
-                          fontSize: '14px',
-                          color: colorSystem.textSecondary,
-                          margin: '4px 0 0 0',
-                          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                        }}>
-                          {institution.accounts.length} account{institution.accounts.length !== 1 ? 's' : ''}
-                        </p>
                       </div>
+                      <p style={{
+                        fontSize: '14px',
+                        color: colorSystem.textSecondary,
+                        margin: 0,
+                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                      }}>
+                        {institution.accounts.length} account{institution.accounts.length !== 1 ? 's' : ''}
+                      </p>
                     </div>
 
                     {/* Accounts List */}
@@ -486,8 +505,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                             e.currentTarget.style.background = 'transparent'
                           }}
                         >
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
+                          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                               <h4 style={{
                                 fontSize: '16px',
                                 fontWeight: '600',
@@ -510,14 +529,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-                              <div>
-                                <p style={{
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'right' }}>
+                                <span style={{
                                   fontSize: '12px',
                                   color: colorSystem.textSecondary,
                                   margin: 0,
                                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                                }}>Available</p>
-                                <p style={{
+                                }}>Available Balance</span>
+                                <span style={{
                                   fontSize: '16px',
                                   fontWeight: '600',
                                   margin: 0,
@@ -525,16 +544,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                                 }}>
                                   {formatCurrency(account.balance_available)}
-                                </p>
+                                </span>
                               </div>
-                              <div>
-                                <p style={{
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'right' }}>
+                                <span style={{
                                   fontSize: '12px',
                                   color: colorSystem.textSecondary,
                                   margin: 0,
                                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                                }}>Current</p>
-                                <p style={{
+                                }}>Current Balance</span>
+                                <span style={{
                                   fontSize: '16px',
                                   fontWeight: '600',
                                   margin: 0,
@@ -542,7 +561,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                                 }}>
                                   {formatCurrency(account.balance_current)}
-                                </p>
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -593,102 +612,31 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
             {/* Settings Cards */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
-              {/* General Settings */}
-              <div style={{
-                background: colorSystem.surface,
-                borderRadius: '12px',
-                padding: '28px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                border: `2px solid ${colorSystem.border}`
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                  <div style={{
-                    width: '48px',
-                    height: '48px',
-                    borderRadius: '12px',
-                    background: colorSystem.accentMint,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    <Settings size={24} color={colorSystem.colors.white} />
-                  </div>
-                  <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0, color: colorSystem.textPrimary, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Account Settings</h2>
-                </div>
-                <p style={{ color: colorSystem.textSecondary, margin: '0 0 24px 0', fontSize: '16px', lineHeight: '1.5', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Manage your account preferences and profile settings.</p>
-
-                {/* Theme toggle */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '16px 20px',
-                  borderTop: `2px solid ${colorSystem.border}`,
-                  backgroundColor: isDarkMode ? '#374151' : '#f8fafc',
-                  borderRadius: '8px',
-                  marginTop: '8px'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    {isDarkMode ? <Moon size={20} color={colorSystem.textPrimary} /> : <Sun size={20} color={colorSystem.textPrimary} />}
-                    <span style={{ color: colorSystem.textPrimary, fontWeight: '500', fontSize: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Dark Mode</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      const newDarkMode = !isDarkMode
-                      setIsDarkMode(newDarkMode)
-                      localStorage.setItem('theme', newDarkMode ? 'dark' : 'light')
-                      if (newDarkMode) {
-                        document.documentElement.classList.add('dark')
-                      } else {
-                        document.documentElement.classList.remove('dark')
-                      }
-                    }}
-                    style={{
-                      padding: '10px 16px',
-                      borderRadius: '8px',
-                      border: `2px solid ${colorSystem.border}`,
-                      background: isDarkMode ? colorSystem.colors.darkGray : colorSystem.colors.white,
-                      color: colorSystem.textPrimary,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      fontWeight: '500'
-                    }}
-                  >
-                    {isDarkMode ? 'Light' : 'Dark'}
-                  </button>
-                </div>
-              </div>
-
               {/* Danger Zone */}
               <div style={{
-                background: colorSystem.error.background,
+                background: colorSystem.colors.gradients.navigation,
                 borderRadius: '12px',
                 padding: '28px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                border: `3px solid ${colorSystem.error.text}`
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
                   <div style={{
                     width: '48px',
                     height: '48px',
                     borderRadius: '12px',
-                    background: colorSystem.error.text,
+                    background: colorSystem.warning.text,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
                     <AlertTriangle size={24} color={colorSystem.colors.white} />
                   </div>
-                  <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0, color: colorSystem.error.text, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Danger Zone</h2>
+                  <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0, color: colorSystem.white, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Danger Zone</h2>
                 </div>
                 <div style={{
-                  background: isDarkMode ? '#1f2937' : colorSystem.colors.white,
-                  padding: '20px',
-                  borderRadius: '8px',
-                  border: `2px solid ${colorSystem.error.border}`,
                   marginBottom: '20px'
                 }}>
-                  <p style={{ color: colorSystem.textPrimary, margin: 0, fontSize: '16px', lineHeight: '1.5', fontWeight: '500', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                  <p style={{ color: colorSystem.white, margin: 0, fontSize: '16px', lineHeight: '1.5', fontWeight: '500', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
                     Once you delete your account, there is no going back. Your data will be marked for deletion and permanently removed by our cleanup process.
                   </p>
                 </div>
@@ -701,22 +649,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     gap: '12px',
                     padding: '14px 24px',
                     borderRadius: '8px',
-                    border: `2px solid ${colorSystem.error.text}`,
-                    background: 'transparent',
-                    color: colorSystem.error.text,
+                    background: colorSystem.warning.text,
+                    color: colorSystem.white,
                     cursor: 'pointer',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                     fontSize: '16px',
                     fontWeight: '600',
                     transition: 'all 0.2s ease'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = colorSystem.error.text
-                    e.currentTarget.style.color = colorSystem.colors.white
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent'
-                    e.currentTarget.style.color = colorSystem.error.text
                   }}
                 >
                   <Trash2 size={18} />
@@ -810,7 +749,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           justifyContent: 'center',
           background: '#0f172a'
         }}>
-          <div style={{ color: '#64748b', fontSize: '14px' }}>Loading...</div>
+          <div style={{ color: '#bebebeff', fontSize: '14px' }}>Loading...</div>
         </div>
       </div>
     )
@@ -828,8 +767,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           top: 0,
           height: '100vh',
           width: '80px',
-          background: colorSystem.navigation.background,
-          borderRight: `1px solid ${colorSystem.border}`,
+          background: 'black',
           backdropFilter: 'blur(12px)',
           zIndex: 30,
           display: 'flex',
@@ -838,22 +776,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
       >
         {/* Logo */}
         <div style={{
-          padding: '16px',
-          borderBottom: `1px solid ${colorSystem.border}`
+          padding: '0px'
         }}>
           <div style={{
-            width: '48px',
-            height: '48px',
-            background: colorSystem.accentGold,
-            borderRadius: '8px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px',
-            fontWeight: 'bold',
-            color: colorSystem.colors.white
+            justifyContent: 'center'
           }}>
-            $
+            <img src="/logos/app/void_vortex_black_full.png" />
           </div>
         </div>
 
@@ -868,9 +798,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 padding: '12px',
                 marginBottom: '8px',
                 borderRadius: '8px',
-                border: 'none',
                 background: activeNav === item.id
-                  ? colorSystem.accentGold
+                  ? colorSystem.accentMint
                   : 'transparent',
                 color: activeNav === item.id
                   ? colorSystem.colors.white
@@ -899,8 +828,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
         {/* Profile Button */}
         <div style={{
-          padding: '8px',
-          borderTop: `1px solid ${colorSystem.border}`
+          padding: '8px'
         }}>
           <button
             onClick={() => setIsProfileModalOpen(true)}
@@ -1046,16 +974,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
             </div>
 
             {/* Action Buttons Section */}
-            <div style={{
-              marginBottom: '28px',
-              padding: '16px',
-              backgroundColor: isDarkMode ? '#374151' : '#f8fafc',
-              borderRadius: '12px',
-              border: `2px solid ${colorSystem.border}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px'
-            }}>
               {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}
@@ -1065,6 +983,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '16px',
+                  marginBottom: '16px',
                   borderRadius: '10px',
                   border: `2px solid ${colorSystem.border}`,
                   background: colorSystem.surface,
@@ -1086,12 +1005,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     width: '40px',
                     height: '40px',
                     borderRadius: '10px',
-                    background: isDarkMode ? colorSystem.accentGold : colorSystem.accentMint,
+                    background: isDarkMode ? colorSystem.accentMint : colorSystem.accentGold,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
-                    {isDarkMode ? <Sun size={20} color={colorSystem.colors.white} /> : <Moon size={20} color={colorSystem.colors.white} />}
+                    {isDarkMode ?  <Moon size={20} color={colorSystem.colors.white}/> : <Sun size={20} color={colorSystem.colors.white}/>}
                   </div>
                   <span style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Theme</span>
                 </div>
@@ -1119,6 +1038,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   display: 'flex',
                   alignItems: 'center',
                   padding: '16px',
+                  marginBottom: '16px',
                   borderRadius: '10px',
                   border: `2px solid ${colorSystem.border}`,
                   background: colorSystem.surface,
@@ -1150,7 +1070,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   <span style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Settings</span>
                 </div>
               </button>
-            </div>
 
             {/* Sign Out */}
             <button
@@ -1164,20 +1083,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 padding: '18px',
                 borderRadius: '12px',
                 border: `3px solid ${colorSystem.error.text}`,
-                background: colorSystem.error.background,
-                color: colorSystem.error.text,
+                background: colorSystem.error.text,
+                color: colorSystem.error.background,
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
                 fontSize: '16px',
                 fontWeight: '600'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = colorSystem.error.text
-                e.currentTarget.style.color = colorSystem.colors.white
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = colorSystem.error.background
-                e.currentTarget.style.color = colorSystem.error.text
               }}
             >
               <LogOut size={20} />
@@ -1216,9 +1127,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
             margin: '0 16px',
             borderRadius: '16px',
             padding: '24px',
-            background: isDarkMode ? '#2b2b82' : 'colorSystem.colors.white',
-            border: `1px solid ${isDarkMode ? '#4444a7' : '#f5f5ff'}`,
-            boxShadow: 'colorSystem.colors.shadows.xl',
+            background: colorSystem.surface,
+            border: `2px solid ${colorSystem.border}`,
+            boxShadow: isDarkMode
+              ? '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
+              : '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
             maxHeight: '80vh',
             overflowY: 'auto'
           }}>
@@ -1232,7 +1145,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
               <h3 style={{
                 fontSize: '20px',
                 fontWeight: '600',
-                color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                color: colorSystem.textPrimary,
                 margin: 0,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>Account Details</h3>
@@ -1243,7 +1156,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   borderRadius: '8px',
                   border: 'none',
                   background: 'transparent',
-                  color: isDarkMode ? '#e6e6ff' : '#6b7280',
+                  color: colorSystem.textSecondary,
                   cursor: 'pointer'
                 }}
               >
@@ -1267,7 +1180,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                       height: '48px',
                       borderRadius: '8px',
                       objectFit: 'contain',
-                      background: 'colorSystem.colors.white',
+                      background: colorSystem.colors.white,
                       padding: '6px'
                     }}
                     onError={(e) => {
@@ -1280,14 +1193,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     fontSize: '18px',
                     fontWeight: '600',
                     margin: 0,
-                    color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                    color: colorSystem.textPrimary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     {selectedAccount.account_name}
                   </h4>
                   <p style={{
                     fontSize: '14px',
-                    color: isDarkMode ? '#e6e6ff' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     margin: '4px 0 0 0',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
@@ -1305,12 +1218,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
               }}>
                 <div style={{
                   padding: '16px',
-                  background: isDarkMode ? '#374151' : '#f8fafc',
-                  borderRadius: '8px'
+                  background: colorSystem.surface,
+                  borderRadius: '8px',
+                  border: `1px solid ${colorSystem.border}`
                 }}>
                   <p style={{
                     fontSize: '12px',
-                    color: isDarkMode ? '#9ca3af' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     margin: '0 0 4px 0',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>Available Balance</p>
@@ -1318,7 +1232,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     fontSize: '18px',
                     fontWeight: '600',
                     margin: 0,
-                    color: isDarkMode ? 'colorSystem.accentMint' : '#059669',
+                    color: colorSystem.accentMint,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     {formatCurrency(selectedAccount.balance_available)}
@@ -1326,12 +1240,13 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 </div>
                 <div style={{
                   padding: '16px',
-                  background: isDarkMode ? '#374151' : '#f8fafc',
-                  borderRadius: '8px'
+                  background: colorSystem.surface,
+                  borderRadius: '8px',
+                  border: `1px solid ${colorSystem.border}`
                 }}>
                   <p style={{
                     fontSize: '12px',
-                    color: isDarkMode ? '#9ca3af' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     margin: '0 0 4px 0',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>Current Balance</p>
@@ -1339,7 +1254,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     fontSize: '18px',
                     fontWeight: '600',
                     margin: 0,
-                    color: isDarkMode ? '#3b82f6' : '#2563eb',
+                    color: colorSystem.accentGoldLight,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     {formatCurrency(selectedAccount.balance_current)}
@@ -1354,17 +1269,17 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '12px 0',
-                  borderBottom: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb'
+                  borderBottom: `1px solid ${colorSystem.border}`
                 }}>
                   <span style={{
                     fontSize: '14px',
-                    color: isDarkMode ? '#d1d5db' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>Account Type</span>
                   <span style={{
                     fontSize: '14px',
                     fontWeight: '500',
-                    color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                    color: colorSystem.textPrimary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     {selectedAccount.account_type} {selectedAccount.account_subtype && `• ${selectedAccount.account_subtype}`}
@@ -1375,17 +1290,17 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '12px 0',
-                  borderBottom: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb'
+                  borderBottom: `1px solid ${colorSystem.border}`
                 }}>
                   <span style={{
                     fontSize: '14px',
-                    color: isDarkMode ? '#d1d5db' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>Account Number</span>
                   <span style={{
                     fontSize: '14px',
                     fontWeight: '500',
-                    color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                    color: colorSystem.textPrimary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     ****{selectedAccount.mask}
@@ -1396,20 +1311,83 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '12px 0',
-                  borderBottom: isDarkMode ? '1px solid #4b5563' : '1px solid #e5e7eb'
+                  borderBottom: `1px solid ${colorSystem.border}`
                 }}>
                   <span style={{
                     fontSize: '14px',
-                    color: isDarkMode ? '#d1d5db' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>Connected</span>
                   <span style={{
                     fontSize: '14px',
                     fontWeight: '500',
-                    color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                    color: colorSystem.textPrimary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
                     {new Date(selectedAccount.created_at).toLocaleDateString()}
+                  </span>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 0',
+                  borderBottom: `1px solid ${colorSystem.border}`
+                }}>
+                  <span style={{
+                    fontSize: '14px',
+                    color: colorSystem.textSecondary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>Last Updated</span>
+                  <span style={{
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    color: colorSystem.textPrimary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {new Date(selectedAccount.updated_at).toLocaleDateString()}
+                  </span>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 0',
+                  borderBottom: `1px solid ${colorSystem.border}`
+                }}>
+                  <span style={{
+                    fontSize: '14px',
+                    color: colorSystem.textSecondary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>Institution ID</span>
+                  <span style={{
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    color: colorSystem.textPrimary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {selectedAccount.institution_id || 'N/A'}
+                  </span>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 0',
+                  borderBottom: `1px solid ${colorSystem.border}`
+                }}>
+                  <span style={{
+                    fontSize: '14px',
+                    color: colorSystem.textSecondary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>Plaid Item ID</span>
+                  <span style={{
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    color: colorSystem.textPrimary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {selectedAccount.plaid_item_id || 'N/A'}
                   </span>
                 </div>
                 <div style={{
@@ -1420,16 +1398,16 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 }}>
                   <span style={{
                     fontSize: '14px',
-                    color: isDarkMode ? '#d1d5db' : '#6b7280',
+                    color: colorSystem.textSecondary,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                  }}>Last Updated</span>
+                  }}>Plaid Account ID</span>
                   <span style={{
                     fontSize: '14px',
                     fontWeight: '500',
-                    color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
-                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                    color: colorSystem.textPrimary,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segue UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
-                    {new Date(selectedAccount.updated_at).toLocaleDateString()}
+                    {selectedAccount.plaid_account_id || 'N/A'}
                   </span>
                 </div>
               </div>
@@ -1449,7 +1427,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   borderRadius: '8px',
                   border: isDarkMode ? 'none' : '1px solid #e5e7eb',
                   background: isDarkMode ? '#4b5563' : '#f9fafb',
-                  color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+                  color: isDarkMode ? colorSystem.colors.white : '#1f2937',
                   cursor: 'pointer',
                   transition: 'all 0.2s',
                   fontSize: '14px',
@@ -1499,8 +1477,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
             margin: '0 16px',
             borderRadius: '16px',
             padding: '32px',
-            background: isDarkMode ? '#1f2937' : 'colorSystem.colors.white',
-            border: `1px solid ${isDarkMode ? 'colorSystem.error.text' : '#fecaca'}`,
+            background: '#ffffff',
+            border: '3px solid #dc2626',
             boxShadow: 'colorSystem.colors.shadows.xl'
           }}>
             {/* Header */}
@@ -1511,12 +1489,22 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
               marginBottom: '24px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <AlertTriangle size={24} color="colorSystem.error.text" />
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '50%',
+                  background: '#fee2e2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <span style={{ fontSize: '24px' }}>🚨</span>
+                </div>
                 <h2 style={{
                   fontSize: '20px',
-                  fontWeight: '600',
+                  fontWeight: '700',
                   margin: 0,
-                  color: 'colorSystem.error.text',
+                  color: '#dc2626',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Delete Account</h2>
               </div>
@@ -1526,7 +1514,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  color: isDarkMode ? '#9ca3af' : '#6b7280',
+                  color: '#6b7280',
                   padding: '4px'
                 }}
               >
@@ -1535,33 +1523,42 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
             </div>
 
             {/* Warning Content */}
-            <div style={{ marginBottom: '32px' }}>
+            <div style={{
+              background: '#fef2f2',
+              border: '2px solid #fecaca',
+              borderRadius: '12px',
+              padding: '20px',
+              marginBottom: '32px'
+            }}>
               <p style={{
-                color: isDarkMode ? '#d1d5db' : '#374151',
+                color: '#dc2626',
                 marginBottom: '16px',
                 lineHeight: '1.5',
+                fontSize: '16px',
+                fontWeight: '600',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>
-                Are you absolutely sure you want to delete your account? This action cannot be undone.
+                Are you absolutely sure you want to delete your account? This action cannot be undone!
               </p>
               <p style={{
-                color: isDarkMode ? '#d1d5db' : '#374151',
+                color: '#991b1b',
                 marginBottom: '16px',
                 lineHeight: '1.5',
+                fontWeight: '500',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>
                 This will permanently delete:
               </p>
               <ul style={{
-                color: isDarkMode ? '#d1d5db' : '#374151',
+                color: '#991b1b',
                 marginLeft: '20px',
-                lineHeight: '1.5',
+                lineHeight: '1.6',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>
-                <li>Your profile and account settings</li>
-                <li>All connected bank accounts</li>
-                <li>All transaction history</li>
-                <li>All financial data</li>
+                <li>📋 Your profile and account settings</li>
+                <li>🏦 All connected bank accounts</li>
+                <li>📊 All transaction history</li>
+                <li>💰 All financial data</li>
               </ul>
             </div>
 
@@ -1596,17 +1593,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 style={{
                   padding: '12px 20px',
                   borderRadius: '8px',
-                  border: isDarkMode ? '1px solid #4b5563' : '1px solid #d1d5db',
-                  background: 'transparent',
-                  color: isDarkMode ? '#d1d5db' : '#374151',
+                  border: '2px solid #d1d5db',
+                  background: '#ffffff',
+                  color: '#374151',
                   cursor: isDeleting ? 'not-allowed' : 'pointer',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                   fontSize: '14px',
-                  fontWeight: '500',
-                  opacity: isDeleting ? 0.5 : 1
+                  fontWeight: '600',
+                  opacity: isDeleting ? 0.5 : 1,
+                  transition: 'all 0.2s ease'
                 }}
               >
-                Cancel
+                ✅ Cancel
               </button>
               <button
                 onClick={handleDeleteAccount}
@@ -1618,14 +1616,15 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   padding: '12px 20px',
                   borderRadius: '8px',
                   border: 'none',
-                  background: 'colorSystem.error.text',
-                  color: 'colorSystem.colors.white',
+                  background: '#dc2626',
+                  color: '#ffffff',
                   cursor: isDeleting ? 'not-allowed' : 'pointer',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                   fontSize: '14px',
-                  fontWeight: '500',
+                  fontWeight: '700',
                   opacity: isDeleting ? 0.7 : 1,
-                  transition: 'all 0.2s ease'
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.4)'
                 }}
               >
                 {isDeleting ? (
@@ -1633,7 +1632,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                     <div style={{
                       width: '16px',
                       height: '16px',
-                      border: '2px solid colorSystem.colors.white',
+                      border: '2px solid #ffffff',
                       borderTop: '2px solid transparent',
                       borderRadius: '50%',
                       animation: 'spin 1s linear infinite'
@@ -1642,8 +1641,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   </>
                 ) : (
                   <>
-                    <Trash2 size={16} />
-                    Yes, Delete Account
+                    <span style={{ fontSize: '16px' }}>🗑️</span>
+                    💀 Yes, Delete Account
                   </>
                 )}
               </button>
@@ -1659,9 +1658,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           marginLeft: '80px',
           minHeight: '100vh',
           background: isDarkMode 
-            ? '#1c1c69' 
+            ? '#00003eff' 
             : 'linear-gradient(135deg, #f5f5ff 0%, #e5fcff 100%)',
-          color: isDarkMode ? 'colorSystem.colors.white' : '#1f2937',
+          color: isDarkMode ? `${colorSystem.colors.white}` : '#1f2937',
           width: 'calc(100% - 80px)'
         }}
       >
