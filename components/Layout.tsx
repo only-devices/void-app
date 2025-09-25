@@ -20,7 +20,6 @@ import {
   Trash2,
   AlertTriangle
 } from 'lucide-react'
-import { GuillocheBackground } from './GuillochePatterns'
 import { useColors } from '../hooks/useColors'
 import PlaidLink from './PlaidLink'
 import { useGlobalPlaidLink } from './GlobalPlaidLink'
@@ -765,7 +764,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   if (!isHydrated) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', position: 'relative' }}>
-        <GuillocheBackground variant="primary" opacity={0.03} />
         <div
           className="sidebar dark"
           style={{
@@ -820,8 +818,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', position: 'relative' }}>
-      {/* Guilloche Background */}
-      <GuillocheBackground variant="primary" opacity={0.03} />
 
       {/* Left Navigation - Using inline styles to ensure it works */}
       <div

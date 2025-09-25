@@ -26,12 +26,10 @@ A beautiful, modern personal finance management application inspired by Plaid's 
 ## ✨ Features
 
 ### Phase 1 (Current)
-- 🎨 **Beautiful UI** - Inspired by Plaid's guilloche patterns and holographic design
 - 🌙 **Dark/Light Mode** - Elegant theme switching with Royal Purple dark mode
 - 🔐 **Secure Authentication** - Supabase-powered email/password authentication
 - 👥 **Admin Panel** - Role-based access control for user management
 - 📱 **Responsive Design** - Works beautifully on all device sizes
-- 🎭 **SVG Patterns** - Performance-optimized guilloche patterns inspired by currency design
 
 ### Phase 2 (Coming Soon)
 - 🏦 **Plaid Integration** - Real account linking and transaction data
@@ -42,7 +40,6 @@ A beautiful, modern personal finance management application inspired by Plaid's 
 
 This application draws inspiration from Plaid's brand identity, which bridges the heritage of traditional finance with the future of digital banking:
 
-- **Guilloche Patterns** - Intricate engravings inspired by paper currency
 - **Holographic Elements** - Security strip aesthetics with dynamic colors
 - **Typography** - Clean, sophisticated font choices reflecting financial trust
 - **Color Palette** - Plaid's signature colors including Royal Purple, Sky Blue, Mint, and Gold Standard
@@ -121,7 +118,6 @@ This application draws inspiration from Plaid's brand identity, which bridges th
 │   └── page.tsx             # Main entry point
 ├── components/
 │   ├── Layout.tsx           # Main app layout with navigation
-│   ├── GuillochePatterns.tsx # SVG currency-inspired patterns
 │   └── AuthSignIn.tsx       # Sign in component
 ├── utils/
 │   └── supabase/            # Supabase client utilities
@@ -156,7 +152,6 @@ The app uses Plaid's official color palette:
 
 ### Components
 All components feature:
-- Subtle guilloche pattern overlays
 - Smooth dark/light mode transitions
 - Performance-optimized SVG patterns
 - Accessible focus states and interactions

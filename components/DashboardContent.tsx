@@ -12,11 +12,11 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { Layout } from '../components/Layout'
-import { GuillocheCard } from '../components/GuillochePatterns'
 import PlaidLink from '../components/PlaidLink'
 import { useGlobalPlaidLink } from '../components/GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
+import { colors } from '../styles/colors'
 
 interface DashboardProps {
   user: any
@@ -254,7 +254,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               : 'fadeInUp 0.6s ease-out 0.6s both',
             }}
             >
-            Welcome back, {user?.email?.split('@')[0]}
+            Just a moment, please.
             </h2>
 
             {/* Subtitle */}
@@ -269,7 +269,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               : 'fadeInUp 0.6s ease-out 1s both',
             }}
             >
-            Preparing your financial dashboard...
+            We're crunching some numbers...
             </p>
 
             {/* Animated Progress Dots */}
@@ -309,7 +309,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
             color: colorSystem.textPrimary
           }}>
-            Good morning, {user?.email?.split('@')[0]}
+            👋 Good morning, {user?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
           </h1>
           <p style={{
             color: colorSystem.textSecondary,
@@ -320,120 +320,131 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           </p>
         </div>
 
-        {/* Quick Stats */}
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', 
-          gap: '16px', 
-          marginBottom: '24px' 
+        {/* Main Grid Container */}
+        <div style={{
+          display: 'flex',
+          gap: '24px',
+          marginBottom: '24px'
         }}>
-          {/* Total Balance */}
-          <div style={{
-            background: colorSystem.surface,
-            borderRadius: '12px',
-            padding: '20px',
-            boxShadow: isDarkMode
-              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
-              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-            border: isDarkMode ? '1px solid colors.primary[500]' : '1px solid colors.neutral[200]',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            <GuillocheCard variant="primary" className="absolute inset-0" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Balance</h3>
-              <DollarSign size={18} color="colorSystem.colors.accent.mint" />
+
+          {/* Quick Overview */}
+          <div style={{ flex: '1' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '48px', marginBottom: '24px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Deficit Snapshot</h2>
             </div>
-            <p style={{
-              fontSize: '28px',
-              fontWeight: '700',
-              color: colorSystem.textPrimary,
-              margin: '4px 0 12px 0',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              position: 'relative',
-              zIndex: 1
+          <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: '16px'
             }}>
-              {formatCurrency(totalBalance)}
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
-              <TrendingUp size={14} style={{ marginRight: '6px' }} />
-              <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>+2.5% this month</span>
+            {/* Total Balance */}
+            <div style={{
+              background: colorSystem.surface,
+              borderRadius: '12px',
+              padding: '20px',
+              boxShadow: isDarkMode
+                ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: '140px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
+                <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>Total Balance</h3>
+                <DollarSign size={24} color={colors.accent.mint}/>
+              </div>
+              <p style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                color: colorSystem.textPrimary,
+                margin: '4px 0 12px 0',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                position: 'relative',
+                zIndex: 1
+              }}>
+                {formatCurrency(totalBalance)}
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', color: `${colorSystem.colors.accent.mintLight}` }}>
+                <TrendingUp size={14} style={{ marginRight: '6px' }} />
+                <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>+2.5% this month</span>
+              </div>
+            </div>
+
+            {/* Connected Accounts */}
+            <div style={{
+              background: colorSystem.surface,
+              borderRadius: '12px',
+              padding: '20px',
+              boxShadow: isDarkMode
+                ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: '140px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
+                <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>Accounts Connected</h3>
+                <CreditCard size={24} color={colors.accent.mint}/>
+              </div>
+              <p style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                color: colorSystem.textPrimary,
+                margin: '4px 0 12px 0',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                position: 'relative',
+                zIndex: 1
+              }}>
+                {accounts.length}
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', color: `${colorSystem.colors.accent.mintLight}` }}>
+                <TrendingUp size={14} style={{ marginRight: '6px' }} />
+                <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>+2.5% this month</span>
+              </div>
+            </div>
+
+            {/* Savings Goal */}
+            <div style={{
+              background: colorSystem.surface,
+              borderRadius: '12px',
+              padding: '20px',
+              boxShadow: isDarkMode
+                ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: '140px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', position: 'relative', zIndex: 1 }}>
+                <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>Savings Goal</h3>
+                <PiggyBank size={24} color={colors.accent.mint}/>
+              </div>
+              <p style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                color: colorSystem.textPrimary,
+                margin: '4px 0 12px 0',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                position: 'relative',
+                zIndex: 1
+              }}>
+                {formatCurrency(totalBalance)}
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', color: `${colorSystem.colors.accent.goldLight}` }}>
+                <TrendingUp size={14} style={{ marginRight: '6px' }} />
+                <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textSecondary }}>+2.5% this month</span>
+              </div>
+            </div>
             </div>
           </div>
 
-          {/* Connected Accounts */}
-          <div style={{
-            background: colorSystem.surface,
-            borderRadius: '12px',
-            padding: '20px',
-            boxShadow: isDarkMode
-              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
-              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-            border: isDarkMode ? '1px solid #8b5cf6' : '1px solid colors.neutral[200]',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            <GuillocheCard variant="secondary" className="absolute inset-0" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Accounts</h3>
-              <CreditCard size={18} color="colorSystem.colors.accent.gold" />
-            </div>
-            <p style={{
-              fontSize: '28px',
-              fontWeight: '700',
-              color: colorSystem.textPrimary,
-              margin: '4px 0 12px 0',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              position: 'relative',
-              zIndex: 1
-            }}>
-              {accounts.length}
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
-              <ArrowUpRight size={14} style={{ marginRight: '6px' }} />
-              <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Connected</span>
-            </div>
-          </div>
-
-          {/* Savings Goal */}
-          <div style={{
-            background: isDarkMode ? '#059669' : 'colorSystem.colors.white',
-            borderRadius: '12px',
-            padding: '20px',
-            boxShadow: isDarkMode
-              ? '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
-              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-            border: isDarkMode ? '1px solid colorSystem.colors.status.success.border' : '1px solid colors.neutral[200]',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            <GuillocheCard variant="accent" className="absolute inset-0" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '13px', fontWeight: '600', color: isDarkMode ? 'colors.dark.textSecondary' : 'colors.neutral[500]', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Savings Goal</h3>
-              <PiggyBank size={18} color="colorSystem.colors.accent.lime" />
-            </div>
-            <p style={{
-              fontSize: '28px',
-              fontWeight: '700',
-              color: colorSystem.textPrimary,
-              margin: '4px 0 12px 0',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              position: 'relative',
-              zIndex: 1
-            }}>
-              73%
-            </p>
-            <div style={{ display: 'flex', alignItems: 'center', color: 'colorSystem.colors.accent.mintLight' }}>
-              <TrendingUp size={14} style={{ marginRight: '6px' }} />
-              <span style={{ fontSize: '13px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>$2,190 of $3,000</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Accounts Section */}
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '48px', marginBottom: '24px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Your Accounts</h2>
+          {/* Accounts Section */}
+          <div style={{ flex: '1' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '48px', marginBottom: '16px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Your Accounts</h2>
             <PlaidLink
               userId={user.id}
               onSuccess={handlePlaidSuccess}
@@ -448,7 +459,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <div style={{ 
               textAlign: 'center', 
               padding: '32px',
-              background: 'colorSystem.colors.white',
+              background: `${colorSystem.colors.white}`,
               borderRadius: '12px',
               boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
               border: '1px solid colors.neutral[200]'
@@ -464,14 +475,14 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }} />
               <p style={{ 
                 marginTop: '16px', 
-                color: 'colors.neutral[500]',
+                color: `${colors.white}`,
                 fontSize: '14px',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>Loading accounts...</p>
             </div>
           ) : accounts.length === 0 ? (
             <div style={{
-              background: isDarkMode ? '#3F0648' : 'colorSystem.colors.white',
+              background: isDarkMode ? '#3F0648' : `${colorSystem.colors.white}`,
               borderRadius: '12px',
               padding: '36px 24px',
               boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
@@ -498,7 +509,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>No accounts connected</h3>
               <p style={{ 
-                color: 'colors.neutral[500]', 
+                color: `${colors.white}`, 
                 marginBottom: '20px',
                 fontSize: '14px',
                 lineHeight: '1.5',
@@ -517,9 +528,9 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             </div>
           ) : (
             <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '12px'
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2, 1fr)',
+              gap: '16px'
             }}>
               {accounts.slice(0, 4).map((account: any) => (
                 <div key={account.id} style={{
@@ -532,10 +543,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   border: isDarkMode ? '1px solid colors.neutral[600]' : '1px solid colors.neutral[200]',
                   position: 'relative',
                   overflow: 'hidden',
-                  width: '280px',
-                  flexShrink: 0
+                  minHeight: '140px'
                 }}>
-                  <GuillocheCard variant="primary" className="absolute inset-0" />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                     {account.institution_logo ? (
                       <img
@@ -607,7 +616,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               {accounts.length > 4 && (
                 <div
                   style={{
-                    background: isDarkMode ? '#374151' : 'colorSystem.colors.white',
+                    background: isDarkMode ? '#374151' : `${colorSystem.colors.white}`,
                     borderRadius: '12px',
                     padding: '20px',
                     boxShadow: isDarkMode
@@ -633,7 +642,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-2px)'
-                    e.currentTarget.style.borderColor = isDarkMode ? 'colors.neutral[500]' : 'colors.neutral[300]'
+                    e.currentTarget.style.borderColor = isDarkMode ? `${colors.white}` : `${colors.white}`
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = 'translateY(0)'
@@ -660,7 +669,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                   <p
                     style={{
                       fontSize: '12px',
-                      color: isDarkMode ? 'colors.neutral[400]' : 'colors.neutral[400]',
+                      color: isDarkMode ? `${colors.white}` : `${colors.white}`,
                       margin: '4px 0 0 0',
                       textAlign: 'center',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -672,6 +681,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               )}
             </div>
           )}
+          </div>
         </div>
 
         {/* Recent Transactions */}

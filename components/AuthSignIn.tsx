@@ -2,10 +2,8 @@
 
 import React, { useState } from 'react'
 import { Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react'
-import { GuillocheBackground, GuillocheCard } from './GuillochePatterns'
 import { createClient } from '../utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { useColors } from '../hooks/useColors'
 
 export default function AuthSignIn() {
   const [email, setEmail] = useState('')
@@ -13,9 +11,7 @@ export default function AuthSignIn() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [isDarkMode, setIsDarkMode] = useState(true)
   const router = useRouter()
-  const colorSystem = useColors(isDarkMode)
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,14 +78,11 @@ export default function AuthSignIn() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-royal-purple-900 to-royal-purple-800 flex items-center justify-center p-4">
-      {/* Guilloche Background */}
-      <GuillocheBackground variant="primary" opacity={0.08} />
       
       <div className="w-full max-w-md relative z-10">
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-royal-purple-600 rounded-2xl mb-6 relative overflow-hidden">
-            <GuillocheCard variant="primary" className="absolute inset-0" />
             <span className="font-bowery text-2xl font-bold text-royal-purple-100 relative z-10">$</span>
           </div>
           <h1 className="font-plaid-sans text-3xl font-bold text-colorSystem.colors.neutral.white mb-2">
@@ -102,7 +95,6 @@ export default function AuthSignIn() {
 
         {/* Sign In Form */}
         <div className="bg-colorSystem.colors.neutral.white/95 backdrop-blur-sm rounded-2xl p-8 shadow-2xl border border-colorSystem.colors.neutral.white/20 relative overflow-hidden">
-          <GuillocheCard variant="secondary" className="absolute inset-0" />
           
           <form onSubmit={handleSignIn} className="space-y-6 relative z-10">
             {/* Error Message */}
@@ -172,7 +164,6 @@ export default function AuthSignIn() {
               disabled={loading}
               className="w-full relative overflow-hidden bg-gradient-to-r from-royal-purple-600 to-royal-purple-500 hover:from-royal-purple-700 hover:to-royal-purple-600 text-colorSystem.colors.neutral.white font-plaid-sans font-semibold py-3 px-4 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <GuillocheCard variant="primary" className="absolute inset-0 opacity-10" />
               <span className="relative z-10">
                 {loading ? 'Signing In...' : 'Sign In'}
               </span>

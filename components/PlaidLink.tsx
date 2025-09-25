@@ -786,7 +786,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
             background: (!ready || loading || (isLayer && layerEligible === null)) ? '#9ca3af' : colorSystem.buttonPrimary.background,
             color: 'white',
             fontWeight: '500',
-            padding: '12px 24px',
+            padding: '8px 16px',
             borderRadius: '8px',
             border: 'none',
             cursor: (!ready || loading || (isLayer && layerEligible === null)) ? 'not-allowed' : 'pointer',

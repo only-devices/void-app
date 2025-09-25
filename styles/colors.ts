@@ -68,12 +68,12 @@ export const colors = {
   status: {
     success: {
       background: '#D1FAE5',
-      text: '#065F46',
+      text: '#03ac74ff',
       border: '#6EE7B7',
     },
     error: {
       background: '#FEE2E2',
-      text: '#991B1B',
+      text: '#dd3333ff',
       border: '#FECACA',
     },
     warning: {

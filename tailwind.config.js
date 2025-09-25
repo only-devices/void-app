@@ -95,14 +95,9 @@ module.exports = {
         'bowery': ['Georgia', 'Times', 'serif'], // Bowery Street alternative for numbers
       },
       animation: {
-        'guilloche': 'guilloche 8s linear infinite',
         'shimmer': 'shimmer 2s ease-in-out infinite alternate',
       },
       keyframes: {
-        guilloche: {
-          '0%': { transform: 'rotate(0deg)' },
-          '100%': { transform: 'rotate(360deg)' },
-        },
         shimmer: {
           '0%': { opacity: '0.5' },
           '100%': { opacity: '1' },
