@@ -770,7 +770,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
           style={{
             background: (!ready || loading || (isLayer && layerEligible === null)) ? '#9ca3af' : colorSystem.buttonPrimary.background,
             color: 'white',
-            fontWeight: '500',
+            fontWeight: '700',
             padding: '8px 16px',
             borderRadius: '8px',
             border: 'none',

@@ -255,7 +255,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            background: colorSystem.background,
+            background: '#000000FF',
             zIndex: 10,
             opacity: loadingExit ? 0 : 1,
             transition: loadingExit ? 'opacity 0.8s ease-out 0.5s' : 'none'
@@ -264,21 +264,18 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           {/* Animated Logo/Icon */}
           <div
             style={{
-              width: '80px',
-              height: '80px',
-              borderRadius: '50%',
-              background: colorSystem.gradients.accent,
+              width: '100px',
+              height: '100px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: '24px',
-              animation: loadingExit ? 'none' : 'pulse 2s ease-in-out infinite, float 3s ease-in-out infinite',
-              transform: loadingExit ? 'translateY(-100px)' : 'translateY(0)',
+              transform: loadingExit ? 'translateY(-300px)' : 'translateY(0)',
               opacity: loadingExit ? 0 : 1,
-              transition: loadingExit ? 'transform 0.6s ease-in, opacity 0.6s ease-in' : 'none'
+              transition: loadingExit ? 'transform 0.9s ease-in, opacity 4.5s ease-in' : 'none'
             }}
           >
-            <DollarSign size={36} color={colorSystem.colors.white} />
+            <img src="/logos/app/void_vortex_black_full.png" />
           </div>
 
             {/* Welcome Text */}
@@ -349,7 +346,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
             color: colorSystem.textPrimary
           }}>
-            👋 Good morning, {user?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
+            👋 Good day, {user?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
           </h1>
           <p style={{
             color: colorSystem.textSecondary,
@@ -370,7 +367,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           {/* Quick Overview */}
           <div style={{ flex: '1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '48px', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Void Snapshot</h2>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>👁️ Peek into the Void</h2>
             </div>
           <div style={{
               display: 'grid',
@@ -484,7 +481,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           {/* Accounts Section */}
           <div style={{ flex: '1' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '48px', marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Your Accounts</h2>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>🏦 Your Linked Accounts</h2>
             <PlaidLink
               userId={user.id}
               onSuccess={handlePlaidSuccess}
@@ -726,7 +723,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         {/* Recent Transactions */}
         <div style={{ marginTop: '32px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Recent Transactions</h2>
+            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>🧾 Recent Transactions</h2>
 
           </div>
           <div style={{
@@ -828,8 +825,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                           width: '100%',
                           height: '100%'
                         }}>
-                          {transaction.amount < 0 ? (
-                            <ArrowDownRight size={20} color={colorSystem.warning.text} />
+                          {transaction.amount > 0 ? (
+                            <DollarSign size={20} color={colorSystem.warning.text} />
                           ) : (
                             <ArrowUpRight size={20} color={colorSystem.success.text} />
                           )}
@@ -857,13 +854,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <p style={{
-                        fontWeight: '700',
-                        color: transaction.amount > 0 ? colorSystem.success.text : colorSystem.error.text,
+                        fontWeight: transaction.amount > 0 ? '600' : '800',
+                        color: transaction.amount < 0 ? colorSystem.success.text : colorSystem.error.text,
                         margin: 0,
                         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                         fontSize: '15px'
                       }}>
-                        {transaction.amount > 0 ? '+' : ''}{formatCurrency(Math.abs(transaction.amount))}
+                        {transaction.amount < 0 ? '+' : ''}{formatCurrency(Math.abs(transaction.amount))}
                       </p>
                       <p style={{
                         fontSize: '12px',

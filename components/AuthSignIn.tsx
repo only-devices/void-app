@@ -350,7 +350,7 @@ export default function AuthSignIn() {
                 width: '100%',
                 position: 'relative',
                 overflow: 'hidden',
-                background: colorSystem.gradients.accent,
+                background: colorSystem.gradients.navigation,
                 color: colorSystem.colors.white,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
                 fontWeight: '600',
@@ -367,7 +367,7 @@ export default function AuthSignIn() {
               onMouseEnter={(e) => {
                 if (!loading) {
                   e.currentTarget.style.transform = 'translateY(-1px)'
-                  e.currentTarget.style.boxShadow = `0 10px 25px -5px ${colorSystem.accentGold}33`
+                  e.currentTarget.style.boxShadow = `0 10px 25px -5px ${colorSystem.accentGold}`
                 }
               }}
               onMouseLeave={(e) => {

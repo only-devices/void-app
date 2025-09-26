@@ -19,11 +19,12 @@ import {
   MoreHorizontal,
   Trash2,
   AlertTriangle,
-  Filter,
   Search,
   ArrowUpRight,
   ArrowDownRight,
-  ChevronDown
+  DollarSign,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 import PlaidLink from './PlaidLink'
@@ -163,7 +164,7 @@ const TransactionDetailsModal: React.FC<TransactionDetailsProps> = ({ transactio
                 height: '100%'
               }}>
                 {transaction.amount < 0 ? (
-                  <ArrowDownRight size={24} color={colorSystem.warning.text} />
+                  <DollarSign size={24} color={colorSystem.warning.text} />
                 ) : (
                   <ArrowUpRight size={24} color={colorSystem.success.text} />
                 )}
@@ -267,6 +268,10 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
   const [searchTerm, setSearchTerm] = useState('')
   const [dateRange, setDateRange] = useState<string>('all')
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1)
+  const transactionsPerPage = 20
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -339,6 +344,17 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
     return matchesAccount && matchesSearch && matchesDate
   })
 
+  // Calculate pagination
+  const totalPages = Math.ceil(filteredTransactions.length / transactionsPerPage)
+  const startIndex = (currentPage - 1) * transactionsPerPage
+  const endIndex = startIndex + transactionsPerPage
+  const paginatedTransactions = filteredTransactions.slice(startIndex, endIndex)
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [selectedAccount, searchTerm, dateRange])
+
   const openTransactionDetails = (transaction: any) => {
     setSelectedTransaction(transaction)
     setIsDetailsModalOpen(true)
@@ -346,144 +362,104 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
 
   return (
     <div style={{ padding: '32px' }}>
-      <h1 style={{
-        fontSize: '28px',
-        fontWeight: 'bold',
-        marginBottom: '24px',
-        color: colorSystem.textPrimary,
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-      }}>
-        Transactions
-      </h1>
-
-      {/* Filters Section */}
+      {/* Header with integrated filters */}
       <div style={{
         background: colorSystem.surface,
         borderRadius: '12px',
-        padding: '24px',
-        marginBottom: '24px',
+        padding: '20px 24px',
+        marginBottom: '16px',
         border: `1px solid ${colorSystem.border}`
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-          <Filter size={20} color={colorSystem.textSecondary} />
-          <h3 style={{
-            fontSize: '16px',
-            fontWeight: '600',
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+          <h1 style={{
+            fontSize: '24px',
+            fontWeight: 'bold',
             margin: 0,
             color: colorSystem.textPrimary,
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
           }}>
-            Filters
-          </h3>
-        </div>
+            Transactions {filteredTransactions.length > 0 && (
+              <span style={{ fontSize: '16px', fontWeight: '800', color: colorSystem.textSecondary }}>
+                ({filteredTransactions.length} {filteredTransactions.length === 1 ? 'transaction' : 'transactions'})
+              </span>
+            )}
+          </h1>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           {/* Account Filter */}
-          <div>
-            <label style={{
-              fontSize: '12px',
-              color: colorSystem.textSecondary,
-              marginBottom: '8px',
-              display: 'block',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-            }}>
-              Account
-            </label>
-            <select
-              value={selectedAccount}
-              onChange={(e) => setSelectedAccount(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: `1px solid ${colorSystem.border}`,
-                background: colorSystem.surface,
-                color: colorSystem.textPrimary,
-                fontSize: '14px',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}
-            >
-              <option value="all">All Accounts</option>
-              {accounts.map(account => (
-                <option key={account.id} value={account.id}>
-                  {account.account_name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={selectedAccount}
+            onChange={(e) => setSelectedAccount(e.target.value)}
+            style={{
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: `1px solid ${colorSystem.border}`,
+              background: colorSystem.surface,
+              color: colorSystem.textPrimary,
+              fontSize: '14px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              minWidth: '140px'
+            }}
+          >
+            <option value="all">All Accounts</option>
+            {accounts.map(account => (
+              <option key={account.id} value={account.id}>
+                {account.account_name}
+              </option>
+            ))}
+          </select>
 
           {/* Date Range Filter */}
-          <div>
-            <label style={{
-              fontSize: '12px',
-              color: colorSystem.textSecondary,
-              marginBottom: '8px',
-              display: 'block',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-            }}>
-              Date Range
-            </label>
-            <select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
+          <select
+            value={dateRange}
+            onChange={(e) => setDateRange(e.target.value)}
+            style={{
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: `1px solid ${colorSystem.border}`,
+              background: colorSystem.surface,
+              color: colorSystem.textPrimary,
+              fontSize: '14px',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              minWidth: '120px'
+            }}
+          >
+            <option value="all">All Time</option>
+            <option value="week">Last Week</option>
+            <option value="month">Last Month</option>
+            <option value="quarter">Last 3 Months</option>
+          </select>
+
+          {/* Search Filter */}
+          <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
+            <Search
+              size={16}
+              color={colorSystem.textSecondary}
+              style={{
+                position: 'absolute',
+                left: '12px',
+                top: '50%',
+                transform: 'translateY(-50%)'
+              }}
+            />
+            <input
+              type="text"
+              placeholder="Search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
               style={{
                 width: '100%',
-                padding: '8px 12px',
+                padding: '6px 12px 6px 36px',
                 borderRadius: '8px',
                 border: `1px solid ${colorSystem.border}`,
                 background: colorSystem.surface,
                 color: colorSystem.textPrimary,
                 fontSize: '14px',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                outline: 'none'
               }}
-            >
-              <option value="all">All Time</option>
-              <option value="week">Last Week</option>
-              <option value="month">Last Month</option>
-              <option value="quarter">Last 3 Months</option>
-            </select>
+            />
           </div>
-
-          {/* Search Filter */}
-          <div style={{ gridColumn: 'span 2' }}>
-            <label style={{
-              fontSize: '12px',
-              color: colorSystem.textSecondary,
-              marginBottom: '8px',
-              display: 'block',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-            }}>
-              Search Merchant or Description
-            </label>
-            <div style={{ position: 'relative' }}>
-              <Search
-                size={16}
-                color={colorSystem.textSecondary}
-                style={{
-                  position: 'absolute',
-                  left: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)'
-                }}
-              />
-              <input
-                type="text"
-                placeholder="Search transactions..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px 8px 36px',
-                  borderRadius: '8px',
-                  border: `1px solid ${colorSystem.border}`,
-                  background: colorSystem.surface,
-                  color: colorSystem.textPrimary,
-                  fontSize: '14px',
-                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-                  outline: 'none'
-                }}
-              />
-            </div>
           </div>
         </div>
       </div>
@@ -512,29 +488,30 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
             No transactions found matching your filters
           </div>
         ) : (
-          filteredTransactions.map((transaction, index) => (
+          paginatedTransactions.map((transaction, index) => (
             <div
               key={transaction.plaid_transaction_id}
               onClick={() => openTransactionDetails(transaction)}
               style={{
-                padding: '16px 24px',
-                borderBottom: index < filteredTransactions.length - 1 ? `1px solid ${colorSystem.border}` : 'none',
+                padding: '8px 16px',
+                borderBottom: index < paginatedTransactions.length - 1 ? `1px solid ${colorSystem.border}` : 'none',
                 cursor: 'pointer',
                 transition: 'background-color 0.2s',
-                background: 'transparent'
+                background: 'transparent',
+                minHeight: '48px'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f9fafb'
+                e.currentTarget.style.background = isDarkMode ? colorSystem.darkPurple : '#f9fafb'
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.background = 'transparent'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div style={{
-                    width: '40px',
-                    height: '40px',
+                    width: '32px',
+                    height: '32px',
                     borderRadius: '50%',
                     display: 'flex',
                     alignItems: 'center',
@@ -565,10 +542,10 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
                       width: '100%',
                       height: '100%'
                     }}>
-                      {transaction.amount < 0 ? (
-                        <ArrowDownRight size={20} color={colorSystem.warning.text} />
+                      {transaction.amount > 0 ? (
+                        <DollarSign size={16} color={colorSystem.warning.text} />
                       ) : (
-                        <ArrowUpRight size={20} color={colorSystem.success.text} />
+                        <ArrowUpRight size={16} color={colorSystem.success.text} />
                       )}
                     </div>
                   </div>
@@ -576,14 +553,14 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
                     <p style={{
                       fontWeight: '600',
                       margin: 0,
-                      fontSize: '15px',
+                      fontSize: '14px',
                       color: colorSystem.textPrimary,
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                     }}>
                       {transaction.merchant_name || transaction.description}
                     </p>
                     <p style={{
-                      fontSize: '13px',
+                      fontSize: '12px',
                       color: colorSystem.textSecondary,
                       margin: '2px 0 0 0',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -592,11 +569,11 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
                       {transaction.pending && (
                         <span style={{
                           marginLeft: '8px',
-                          padding: '2px 6px',
-                          fontSize: '10px',
-                          backgroundColor: colorSystem.warning.background,
-                          color: colorSystem.warning.text,
-                          borderRadius: '4px'
+                          padding: '1px 4px',
+                          fontSize: '9px',
+                          backgroundColor: colorSystem.accentGoldLight,
+                          color: colorSystem.darkGray,
+                          borderRadius: '3px'
                         }}>
                           PENDING
                         </span>
@@ -606,13 +583,13 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <p style={{
-                    fontWeight: '600',
+                    fontWeight: transaction.amount > 0 ? '400' : '800',
                     margin: 0,
-                    fontSize: '15px',
-                    color: transaction.amount < 0 ? colorSystem.warning.text : colorSystem.success.text,
+                    fontSize: '14px',
+                    color: transaction.amount > 0 ? colorSystem.warning.text : colorSystem.success.text,
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}>
-                    {transaction.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(transaction.amount))}
+                    {transaction.amount > 0 ? '' : '+'}{formatCurrency(Math.abs(transaction.amount))}
                   </p>
                 </div>
               </div>
@@ -620,6 +597,79 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
           ))
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginTop: '16px',
+          padding: '12px 16px',
+          background: colorSystem.surface,
+          borderRadius: '8px',
+          border: `1px solid ${colorSystem.border}`
+        }}>
+          <span style={{
+            fontSize: '14px',
+            color: colorSystem.textSecondary,
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            Showing {startIndex + 1}-{Math.min(endIndex, filteredTransactions.length)} of {filteredTransactions.length}
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              style={{
+                padding: '6px 8px',
+                borderRadius: '6px',
+                border: `1px solid ${colorSystem.border}`,
+                background: currentPage === 1 ? colorSystem.backgroundSecondary : colorSystem.surface,
+                color: currentPage === 1 ? colorSystem.textSecondary : colorSystem.textPrimary,
+                cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: '14px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+
+            <span style={{
+              fontSize: '14px',
+              color: colorSystem.textPrimary,
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+              margin: '0 8px'
+            }}>
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <button
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              style={{
+                padding: '6px 8px',
+                borderRadius: '6px',
+                border: `1px solid ${colorSystem.border}`,
+                background: currentPage === totalPages ? colorSystem.backgroundSecondary : colorSystem.surface,
+                color: currentPage === totalPages ? colorSystem.textSecondary : colorSystem.textPrimary,
+                cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: '14px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Transaction Details Modal */}
       {isDetailsModalOpen && selectedTransaction && (
