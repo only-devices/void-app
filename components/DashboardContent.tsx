@@ -58,48 +58,6 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   }, [])
 
 
-  useEffect(() => {
-    if (user?.id) {
-      fetchAccounts()
-      fetchTransactions()
-    }
-  }, [user?.id])
-
-  // Handle initial loading state - show for a brief moment to cover initialization
-  useEffect(() => {
-    if (user?.id) {
-      // Start exit animation after 3.5 seconds
-      const exitTimer = setTimeout(() => {
-        setLoadingExit(true)
-      }, 3500)
-
-      // Remove loading screen after exit animation completes
-      const removeTimer = setTimeout(() => {
-        setInitialLoading(false)
-      }, 4500) // Extra 1 second for exit animation
-
-      return () => {
-        clearTimeout(exitTimer)
-        clearTimeout(removeTimer)
-      }
-    }
-  }, [user?.id])
-
-  // Listen for refresh events from other components
-  useEffect(() => {
-    const handleRefreshDashboard = () => {
-      fetchAccounts()
-      fetchTransactions()
-    }
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('refreshDashboard', handleRefreshDashboard)
-      return () => {
-        window.removeEventListener('refreshDashboard', handleRefreshDashboard)
-      }
-    }
-  }, [user?.id])
-
   const fetchAccounts = useCallback(async () => {
     try {
       const supabase = createClient()
@@ -150,6 +108,51 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }, [user.id])
 
+  useEffect(() => {
+    if (user?.id) {
+      fetchAccounts()
+      fetchTransactions()
+    }
+  }, [user?.id, fetchAccounts, fetchTransactions])
+
+  // Handle initial loading state - show for a brief moment to cover initialization
+  useEffect(() => {
+    if (user?.id) {
+      // Start exit animation after 3.5 seconds
+      const exitTimer = setTimeout(() => {
+        setLoadingExit(true)
+      }, 3500)
+
+      // Remove loading screen after exit animation completes
+      const removeTimer = setTimeout(() => {
+        setInitialLoading(false)
+      }, 4500) // Extra 1 second for exit animation
+
+      return () => {
+        clearTimeout(exitTimer)
+        clearTimeout(removeTimer)
+      }
+    }
+  }, [user?.id])
+
+  // Listen for refresh events from other components
+  useEffect(() => {
+    const handleRefreshDashboard = () => {
+      // Reset loading states when refreshing from external events
+      setLoading(true)
+      setTransactionsLoading(true)
+      fetchAccounts()
+      fetchTransactions()
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('refreshDashboard', handleRefreshDashboard)
+      return () => {
+        window.removeEventListener('refreshDashboard', handleRefreshDashboard)
+      }
+    }
+  }, [fetchAccounts, fetchTransactions])
+
   // Setup Realtime transactions listener
   useRealtimeTransactions({
     userId: user?.id,
@@ -158,10 +161,17 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     initialLoading
   })
 
-  const handlePlaidSuccess = useCallback((item_id: string, accounts: number) => {
-    // Refresh accounts and transactions after successful link
-    fetchAccounts()
-    fetchTransactions()
+  const handlePlaidSuccess = useCallback((_item_id: string, _accounts: number) => {
+    // Reset loading states and refresh data with proper coordination
+    setLoading(true)
+    setTransactionsLoading(true)
+
+    // Use a small delay to ensure proper coordination with GlobalPlaidLink handler
+    // and to allow Plaid's backend processing to complete
+    setTimeout(() => {
+      fetchAccounts()
+      fetchTransactions()
+    }, 1000) // Increased delay to ensure backend sync completion
   }, [fetchAccounts, fetchTransactions])
 
   const handlePlaidExit = useCallback(() => {

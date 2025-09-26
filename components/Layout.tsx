@@ -259,7 +259,7 @@ const TransactionDetailsModal: React.FC<TransactionDetailsProps> = ({ transactio
 // Main Transactions Page Component
 const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, isDarkMode, accounts }) => {
   const [transactions, setTransactions] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
 
@@ -287,9 +287,11 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
     })
   }
 
-  const fetchTransactions = useCallback(async () => {
+  const fetchTransactions = useCallback(async (showLoading = true) => {
     try {
-      setLoading(true)
+      if (showLoading) {
+        setLoading(true)
+      }
       const supabase = createClient()
 
       let query = supabase
@@ -308,13 +310,16 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
     } catch (error) {
       console.error('Error fetching transactions:', error)
     } finally {
-      setLoading(false)
+      if (showLoading) {
+        setLoading(false)
+      }
     }
   }, [user.id])
 
   useEffect(() => {
     fetchTransactions()
   }, [fetchTransactions])
+
 
   // Filter transactions based on current filters
   const filteredTransactions = transactions.filter(transaction => {
@@ -710,6 +715,9 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [isAccountDeleteModalOpen, setIsAccountDeleteModalOpen] = useState(false)
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
+  const [accountDeleteError, setAccountDeleteError] = useState<string | null>(null)
 
   // Theme persistence - handle hydration mismatch
   useEffect(() => {
@@ -754,41 +762,37 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
   const handleSignOut = async () => {
 
-    try {
-      // Clear PlaidLink state before signing out
-      if (typeof window !== 'undefined') {
-        try {
-          if ((window as any).clearPlaidLinkState) {
-            (window as any).clearPlaidLinkState()
+    // Wait a moment before starting the actual sign out process
+    setTimeout(async () => {
+      try {
+        // Clear PlaidLink state before signing out
+        if (typeof window !== 'undefined') {
+          try {
+            if ((window as any).clearPlaidLinkState) {
+              (window as any).clearPlaidLinkState()
+            }
+            if ((window as any).clearGlobalPlaidState) {
+              (window as any).clearGlobalPlaidState()
+            }
+          } catch (error) {
+            console.warn('Error clearing PlaidLink state:', error)
           }
-          if ((window as any).clearGlobalPlaidState) {
-            (window as any).clearGlobalPlaidState()
-          }
-        } catch (error) {
-          console.warn('Error clearing PlaidLink state:', error)
         }
+
+        const { createClient } = await import('../utils/supabase/client')
+        const supabase = createClient()
+
+        const { error } = await supabase.auth.signOut()
+        if (error) {
+          console.error('Sign out error:', error)
+        }
+      } catch (error) {
+        console.error('Sign out process failed:', error)
+        setTimeout(() => {
+          window.location.href = '/'
+        }, 1500)
       }
-
-      const { createClient } = await import('../utils/supabase/client')
-      const supabase = createClient()
-
-      const { error } = await supabase.auth.signOut()
-      if (error) {
-        console.error('Sign out error:', error)
-        // Force redirect even if sign out fails
-      }
-
-
-      // Force redirect with a small delay to ensure cleanup
-      setTimeout(() => {
-        window.location.href = '/'
-      }, 100)
-
-    } catch (error) {
-      console.error('Sign out process failed:', error)
-      // Force redirect as fallback
-      window.location.href = '/'
-    }
+    }, 500)
   }
 
   const handleNavClick = (navId: string) => {
@@ -866,7 +870,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
     if (!user?.id) return
 
     try {
-      setLoading(true)
       const { createClient } = await import('../utils/supabase/client')
       const supabase = createClient()
 
@@ -962,6 +965,69 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
     }
   }
 
+  // Delete individual account and its transactions
+  const deleteAccount = async (accountId: string) => {
+    try {
+      const { createClient } = await import('../utils/supabase/client')
+      const supabase = createClient()
+
+      // First delete all transactions associated with this account
+      const { error: transactionError } = await supabase
+        .from('plaid_transactions')
+        .delete()
+        .eq('account_id', accountId)
+
+      if (transactionError) {
+        console.error('Error deleting transactions:', transactionError)
+        throw new Error(`Failed to delete transactions: ${transactionError.message}`)
+      }
+
+      // Then delete the account itself
+      const { error: accountError } = await supabase
+        .from('plaid_accounts')
+        .delete()
+        .eq('id', accountId)
+
+      if (accountError) {
+        console.error('Error deleting account:', accountError)
+        throw new Error(`Failed to delete account: ${accountError.message}`)
+      }
+
+      // Refresh data and close modal
+      fetchAccountsData()
+      setIsAccountModalOpen(false)
+
+      // Trigger refresh of dashboard data as well
+      if (typeof window !== 'undefined') {
+        const event = new CustomEvent('refreshDashboard')
+        window.dispatchEvent(event)
+      }
+
+    } catch (error) {
+      console.error('Error deleting account:', error)
+      throw error
+    }
+  }
+
+  // Handle account deletion with confirmation
+  const handleDeleteAccountConfirm = async () => {
+    if (!selectedAccount?.id) return
+
+    setIsDeletingAccount(true)
+    setAccountDeleteError(null)
+
+    try {
+      await deleteAccount(selectedAccount.id)
+      setIsAccountDeleteModalOpen(false)
+    } catch (error) {
+      console.error('Error deleting account:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      setAccountDeleteError('There was an error when trying to delete this account. Please try again later.')
+    } finally {
+      setIsDeletingAccount(false)
+    }
+  }
+
   const formatCurrency = (amount: number | null) => {
     if (amount === null || amount === undefined) return '$--'
     return new Intl.NumberFormat('en-US', {
@@ -995,16 +1061,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 Your Accounts
               </h1>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {user?.id && (
-                  <PlaidLink
-                    userId={user.id}
-                    onSuccess={handlePlaidSuccess}
-                    onExit={handlePlaidExit}
-                    onOpen={openPlaidLink || undefined}
-                    modal={true}
-                    autoCreateToken={false}
-                  />
-                )}
                 <button
                 onClick={() => fetchAccountsData(true)}
                 disabled={loading}
@@ -1281,7 +1337,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   marginBottom: '20px'
                 }}>
                   <p style={{ color: colorSystem.white, margin: 0, fontSize: '16px', lineHeight: '1.5', fontWeight: '500', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
-                    Once you delete your account, there is no going back. Your data will be marked for deletion and permanently removed by our cleanup process.
+                    Once you delete your Void user profile, there is no going back. Your data will be marked for deletion and permanently removed by our cleanup process.
                   </p>
                 </div>
 
@@ -1303,7 +1359,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   }}
                 >
                   <Trash2 size={18} />
-                  Delete Account
+                  Delete Profile
                 </button>
               </div>
             </div>
@@ -2087,6 +2143,35 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 {selectedAccount.hidden ? <Eye size={16} /> : <EyeOff size={16} />}
                 {selectedAccount.hidden ? 'Show Account' : 'Hide Account'}
               </button>
+              <button
+                onClick={() => setIsAccountDeleteModalOpen(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  border: '2px solid #dc2626',
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  fontSize: '14px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = '#b91c1c'
+                  e.currentTarget.style.borderColor = '#b91c1c'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = '#dc2626'
+                  e.currentTarget.style.borderColor = '#dc2626'
+                }}
+              >
+                <Trash2 size={16} />
+                Delete Linked Account
+              </button>
             </div>
           </div>
         </div>
@@ -2150,7 +2235,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                   margin: 0,
                   color: '#dc2626',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                }}>Delete Account</h2>
+                }}>Delete User Profile</h2>
               </div>
               <button
                 onClick={() => setIsDeleteModalOpen(false)}
@@ -2182,7 +2267,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 fontWeight: '600',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>
-                Are you absolutely sure you want to delete your account? This action cannot be undone!
+                Are you absolutely sure you want to delete your Void profile? This action cannot be undone!
               </p>
               <p style={{
                 color: '#991b1b',
@@ -2286,7 +2371,209 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                 ) : (
                   <>
                     <span style={{ fontSize: '16px' }}>🗑️</span>
-                    💀 Yes, Delete Account
+                    💀 Yes, Delete Profile
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Account Delete Confirmation Modal */}
+      {isAccountDeleteModalOpen && selectedAccount && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 50,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsAccountDeleteModalOpen(false)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.3)',
+              backdropFilter: 'blur(4px)'
+            }}
+          />
+
+          {/* Modal */}
+          <div style={{
+            position: 'relative',
+            width: '100%',
+            maxWidth: '500px',
+            margin: '0 16px',
+            borderRadius: '16px',
+            padding: '32px',
+            background: '#ffffff',
+            border: '3px solid #dc2626',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
+          }}>
+            {/* Header */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: '24px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '50%',
+                  background: '#fee2e2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <Trash2 size={24} color="#dc2626" />
+                </div>
+                <h2 style={{
+                  fontSize: '20px',
+                  fontWeight: '700',
+                  margin: 0,
+                  color: '#dc2626',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>Delete Account</h2>
+              </div>
+              <button
+                onClick={() => setIsAccountDeleteModalOpen(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: '#6b7280',
+                  padding: '4px'
+                }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Warning Content */}
+            <div style={{
+              background: '#fef2f2',
+              border: '2px solid #fecaca',
+              borderRadius: '12px',
+              padding: '20px',
+              marginBottom: '32px'
+            }}>
+              <p style={{
+                color: '#dc2626',
+                marginBottom: '16px',
+                lineHeight: '1.5',
+                fontSize: '16px',
+                fontWeight: '600',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                Are you sure you want to delete "{selectedAccount.account_name}"?
+              </p>
+              <p style={{
+                color: '#991b1b',
+                marginBottom: '16px',
+                lineHeight: '1.5',
+                fontWeight: '500',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                This will permanently delete:
+              </p>
+              <ul style={{
+                color: '#991b1b',
+                marginLeft: '20px',
+                lineHeight: '1.6',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                <li>🏦 The account "{selectedAccount.account_name}" (****{selectedAccount.mask})</li>
+                <li>📊 All transaction history for this account</li>
+                <li>💰 All financial data associated with this account</li>
+              </ul>
+            </div>
+
+            {/* Error Message */}
+            {accountDeleteError && (
+              <div style={{
+                padding: '16px',
+                borderRadius: '8px',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                marginBottom: '24px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={16} color="#dc2626" />
+                  <p style={{
+                    margin: 0,
+                    color: '#b91c1c',
+                    fontSize: '14px',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {accountDeleteError}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setIsAccountDeleteModalOpen(false)}
+                disabled={isDeletingAccount}
+                style={{
+                  padding: '12px 20px',
+                  borderRadius: '8px',
+                  border: '2px solid #d1d5db',
+                  background: '#ffffff',
+                  color: '#374151',
+                  cursor: isDeletingAccount ? 'not-allowed' : 'pointer',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  opacity: isDeletingAccount ? 0.5 : 1,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccountConfirm}
+                disabled={isDeletingAccount}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '12px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  cursor: isDeletingAccount ? 'not-allowed' : 'pointer',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  opacity: isDeletingAccount ? 0.7 : 1,
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.4)'
+                }}
+              >
+                {isDeletingAccount ? (
+                  <>
+                    <div style={{
+                      width: '16px',
+                      height: '16px',
+                      border: '2px solid #ffffff',
+                      borderTop: '2px solid transparent',
+                      borderRadius: '50%',
+                      animation: 'spin 1s linear infinite'
+                    }} />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} />
+                    Delete Account
                   </>
                 )}
               </button>
@@ -2301,8 +2588,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
         style={{
           marginLeft: '80px',
           minHeight: '100vh',
-          background: isDarkMode 
-            ? '#00003eff' 
+          background: isDarkMode
+            ? '#00003eff'
             : 'linear-gradient(135deg, #f5f5ff 0%, #e5fcff 100%)',
           color: isDarkMode ? `${colorSystem.colors.white}` : '#1f2937',
           width: 'calc(100% - 80px)'

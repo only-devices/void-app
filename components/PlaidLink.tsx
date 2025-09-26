@@ -290,13 +290,11 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         // Clear stored token after successful use
         clearStoredToken()
 
-        // For Layer-eligible users, create a new Layer token after successful connection
-        if (isLayer && layerEligible === true) {
-          console.log('Layer account successfully connected, creating new Layer token for additional connections')
-          setTimeout(() => {
-            createLinkToken() // This will create a new Layer token and go through eligibility check
-          }, 1000) // Small delay to ensure clean state transition
-        }
+        // Always create a new token after successful connection for additional linking
+        console.log('Account successfully connected, creating new token for additional connections')
+        setTimeout(() => {
+          createLinkToken() // This will create a new token (Layer or standard Link based on user eligibility)
+        }, 1000) // Small delay to ensure clean state transition
 
         if (onSuccess) {
           if (data.is_layer) {

@@ -62,7 +62,7 @@ export default function AuthSignIn() {
           // Check if the error is "no profile found" which is expected for users without profiles
           if (profileError.code === 'PGRST116') {
             console.log('No profile found for user. Profile must be created by admin.')
-            setError('No profile found. Please contact admin for account setup.')
+            setError('Account not found. Please contact Void Support if you think this is an error.')
             await supabase.auth.signOut()
             return
           }
@@ -397,7 +397,6 @@ export default function AuthSignIn() {
             }}>
               Don't have an account?{' '}
               <button
-                onClick={() => router.push('/auth/signup')}
                 style={{
                   color: colorSystem.accentGold,
                   fontWeight: '500',
