@@ -28,9 +28,8 @@ import {
 } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 import { useTransactions } from '../hooks/useTransactions'
-import PlaidLink from './PlaidLink'
 import { useGlobalPlaidLink } from './GlobalPlaidLink'
-import { createClient } from '../utils/supabase/client'
+import TransactionsTable from './TransactionsTable'
 
 interface TransactionsPageProps {
   user: any
@@ -331,8 +330,15 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
   }, [selectedAccount, searchTerm, dateRange])
 
   const openTransactionDetails = (transaction: any) => {
-    setSelectedTransaction(transaction)
-    setIsDetailsModalOpen(true)
+    // Ensure clean state first
+    setIsDetailsModalOpen(false)
+    setSelectedTransaction(null)
+
+    // Use setTimeout to ensure state has cleared before setting new values
+    setTimeout(() => {
+      setSelectedTransaction(transaction)
+      setIsDetailsModalOpen(true)
+    }, 10)
   }
 
   return (
@@ -439,7 +445,7 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
         </div>
       </div>
 
-      {/* Transactions List */}
+      {/* Modern Transactions Table */}
       <div style={{
         background: colorSystem.surface,
         borderRadius: '12px',
@@ -463,218 +469,16 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
             No transactions found matching your filters
           </div>
         ) : (
-          paginatedTransactions.map((transaction, index) => (
-            <div
-              key={transaction.plaid_transaction_id}
-              onClick={() => openTransactionDetails(transaction)}
-              style={{
-                padding: '8px 16px',
-                borderBottom: index < paginatedTransactions.length - 1 ? `1px solid ${colorSystem.border}` : 'none',
-                cursor: 'pointer',
-                transition: 'background-color 0.2s',
-                background: 'transparent',
-                minHeight: '48px'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = isDarkMode ? colorSystem.darkPurple : '#f9fafb'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden'
-                  }}>
-                    {transaction.merchant_logo ? (
-                      <img
-                        src={transaction.merchant_logo}
-                        alt={transaction.merchant_name || 'Merchant'}
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                          borderRadius: '50%'
-                        }}
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const fallbackIcon = e.currentTarget.nextElementSibling as HTMLElement;
-                          if (fallbackIcon) fallbackIcon.style.display = 'flex';
-                        }}
-                      />
-                    ) : null}
-                    <div style={{
-                      display: transaction.merchant_logo ? 'none' : 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '100%',
-                      height: '100%'
-                    }}>
-                      {transaction.amount > 0 ? (
-                        <DollarSign size={16} color={colorSystem.warning.text} />
-                      ) : (
-                        <ArrowUpRight size={16} color={colorSystem.success.text} />
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <p style={{
-                      fontWeight: '600',
-                      margin: 0,
-                      fontSize: '14px',
-                      color: colorSystem.textPrimary,
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                    }}>
-                      {transaction.merchant_name || transaction.description}
-                    </p>
-                    <p style={{
-                      fontSize: '12px',
-                      color: colorSystem.textSecondary,
-                      margin: '2px 0 0 0',
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                    }}>
-                      {formatDate(transaction.date)}
-                      {transaction.pending && (
-                        <span style={{
-                          marginLeft: '8px',
-                          padding: '1px 4px',
-                          fontSize: '9px',
-                          backgroundColor: colorSystem.accentGoldLight,
-                          color: colorSystem.darkGray,
-                          borderRadius: '3px'
-                        }}>
-                          PENDING
-                        </span>
-                      )}
-                    </p>
-                    {/* Account information */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                      {transaction.plaid_accounts?.plaid_institutions?.logo ? (
-                        <img
-                          src={
-                            transaction.plaid_accounts.plaid_institutions.logo.startsWith('data:')
-                              ? transaction.plaid_accounts.plaid_institutions.logo
-                              : `data:image/png;base64,${transaction.plaid_accounts.plaid_institutions.logo}`
-                          }
-                          alt="Institution logo"
-                          style={{
-                            width: '14px',
-                            height: '14px',
-                            borderRadius: '3px',
-                            objectFit: 'contain'
-                          }}
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none'
-                          }}
-                        />
-                      ) : null}
-                      <p style={{
-                        fontSize: '11px',
-                        color: colorSystem.textSecondary,
-                        margin: 0,
-                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                      }}>
-                        {transaction.plaid_accounts?.account_name}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <p style={{
-                    fontWeight: transaction.amount > 0 ? '400' : '800',
-                    margin: 0,
-                    fontSize: '14px',
-                    color: transaction.amount > 0 ? colorSystem.warning.text : colorSystem.success.text,
-                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                  }}>
-                    {transaction.amount > 0 ? '' : '+'}{formatCurrency(Math.abs(transaction.amount))}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ))
+          <div style={{ padding: '0' }}>
+            <TransactionsTable
+              transactions={filteredTransactions}
+              colorSystem={colorSystem}
+              isDarkMode={isDarkMode}
+              onRowClick={openTransactionDetails}
+            />
+          </div>
         )}
       </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: '16px',
-          padding: '12px 16px',
-          background: colorSystem.surface,
-          borderRadius: '8px',
-          border: `1px solid ${colorSystem.border}`
-        }}>
-          <span style={{
-            fontSize: '14px',
-            color: colorSystem.textSecondary,
-            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-          }}>
-            Showing {startIndex + 1}-{Math.min(endIndex, filteredTransactions.length)} of {filteredTransactions.length}
-          </span>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <button
-              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-              disabled={currentPage === 1}
-              style={{
-                padding: '6px 8px',
-                borderRadius: '6px',
-                border: `1px solid ${colorSystem.border}`,
-                background: currentPage === 1 ? colorSystem.backgroundSecondary : colorSystem.surface,
-                color: currentPage === 1 ? colorSystem.textSecondary : colorSystem.textPrimary,
-                cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                fontSize: '14px',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}
-            >
-              <ChevronLeft size={16} />
-              Previous
-            </button>
-
-            <span style={{
-              fontSize: '14px',
-              color: colorSystem.textPrimary,
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-              margin: '0 8px'
-            }}>
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-              disabled={currentPage === totalPages}
-              style={{
-                padding: '6px 8px',
-                borderRadius: '6px',
-                border: `1px solid ${colorSystem.border}`,
-                background: currentPage === totalPages ? colorSystem.backgroundSecondary : colorSystem.surface,
-                color: currentPage === totalPages ? colorSystem.textSecondary : colorSystem.textPrimary,
-                cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                fontSize: '14px',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}
-            >
-              Next
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Transaction Details Modal */}
       {isDetailsModalOpen && selectedTransaction && (
@@ -682,7 +486,10 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
           transaction={selectedTransaction}
           colorSystem={colorSystem}
           isDarkMode={isDarkMode}
-          onClose={() => setIsDetailsModalOpen(false)}
+          onClose={() => {
+            setIsDetailsModalOpen(false)
+            setSelectedTransaction(null)
+          }}
         />
       )}
     </div>
