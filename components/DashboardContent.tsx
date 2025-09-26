@@ -11,9 +11,9 @@ import {
   Link,
   ChevronRight
 } from 'lucide-react'
-import { Layout } from '../components/Layout'
-import PlaidLink from '../components/PlaidLink'
-import { useGlobalPlaidLink } from '../components/GlobalPlaidLink'
+import { Layout } from './Layout'
+import PlaidLink from './PlaidLink'
+import { useGlobalPlaidLink } from './GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
 import { colors } from '../styles/colors'
@@ -330,7 +330,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           {/* Quick Overview */}
           <div style={{ flex: '1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '48px', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Deficit Snapshot</h2>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Void Snapshot</h2>
             </div>
           <div style={{
               display: 'grid',

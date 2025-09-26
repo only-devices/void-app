@@ -696,7 +696,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
               lineHeight: '1.5',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
             }}>
-              Deficit uses Plaid to securely connect your bank accounts and provide you with insights into your spending.
+              Void uses Plaid to securely connect your bank accounts and provide you with insights into your spending.
             </p>
 
             {/* Benefits list */}

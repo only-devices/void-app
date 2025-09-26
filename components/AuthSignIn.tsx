@@ -77,7 +77,7 @@ export default function AuthSignIn() {
         // Check if user is marked for deletion
         if (profile?.deleted === true) {
           console.log('User account is deleted, preventing dashboard access')
-          setError('Your account has been deleted. Please contact Deficit Support for assistance.')
+          setError('Your account has been deleted. Please contact Void Support for assistance.')
           // Sign out immediately to prevent any dashboard access
           await supabase.auth.signOut()
           return

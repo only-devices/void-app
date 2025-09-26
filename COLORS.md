@@ -1,4 +1,4 @@
-# Deficit App Color System
+# Void App Color System
 
 A comprehensive, standardized color palette for consistent design across all components.
 

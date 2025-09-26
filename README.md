@@ -1,4 +1,4 @@
-# Deficit
+# Void
 
 ## 📝 Project TODOs
 
@@ -57,7 +57,7 @@ This application draws inspiration from Plaid's brand identity, which bridges th
 1. **Clone and install dependencies**
    ```bash
    git clone <your-repo>
-   cd deficit
+   cd void
    npm install
    ```
 
@@ -262,4 +262,4 @@ This project is private and proprietary.
 
 **Built with 🤞🏻 using Plaid's design inspiration**
 
-*Deficit - Where beautiful design meets powerful financial management*
+*Void - Where beautiful design meets powerful financial management*

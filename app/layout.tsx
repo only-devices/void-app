@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: 'Void',
   description: 'Your finances don\'t have to be a black hole',
   keywords: 'finance, banking, plaid, money, budgeting, financial planning, void app',
-  authors: [{ name: 'Deficit' }],
+  authors: [{ name: 'Void' }],
 }
 
 export function generateViewport() {

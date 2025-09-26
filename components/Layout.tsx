@@ -183,7 +183,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
       console.error('Error deleting account:', error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
       console.error('Detailed error:', errorMessage)
-      setDeleteError('There was an error when trying to delete your account. Please contact Deficit Support or try again later.')
+      setDeleteError('There was an error when trying to delete your account. Please contact Void Support or try again later.')
     } finally {
       setIsDeleting(false)
     }
