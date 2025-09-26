@@ -164,6 +164,16 @@ export async function POST(request: NextRequest) {
         language: 'en'
       }
 
+      // Add webhook URL if configured for current environment
+      const isProduction = process.env.PLAID_ENV === 'production'
+      const webhookUrl = isProduction
+        ? process.env.PLAID_WEBHOOK_URL_PRODUCTION
+        : process.env.PLAID_WEBHOOK_URL_SANDBOX
+
+      if (webhookUrl) {
+        request_body.webhook = webhookUrl
+      }
+
       if (profile) {
         console.log('Found profile configuration:', {
           hasCustomConfig: !!profile.link_token_create_config,

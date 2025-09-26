@@ -27,6 +27,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
+import { useTransactions } from '../hooks/useTransactions'
 import PlaidLink from './PlaidLink'
 import { useGlobalPlaidLink } from './GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
@@ -258,8 +259,9 @@ const TransactionDetailsModal: React.FC<TransactionDetailsProps> = ({ transactio
 
 // Main Transactions Page Component
 const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, isDarkMode, accounts }) => {
-  const [transactions, setTransactions] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
+  const { transactions, loading } = useTransactions(user.id, {
+    includeAccountInfo: true
+  })
   const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
 
@@ -287,38 +289,6 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
     })
   }
 
-  const fetchTransactions = useCallback(async (showLoading = true) => {
-    try {
-      if (showLoading) {
-        setLoading(true)
-      }
-      const supabase = createClient()
-
-      let query = supabase
-        .from('plaid_transactions')
-        .select('account_id, plaid_transaction_id, amount, date, description, merchant_name, transaction_type, pending, merchant_logo, payment_channel')
-        .eq('user_id', user.id)
-        .eq('hidden', false)
-        .eq('deleted', false)
-        .order('date', { ascending: false })
-
-      const { data, error } = await query
-
-      if (!error && data) {
-        setTransactions(data)
-      }
-    } catch (error) {
-      console.error('Error fetching transactions:', error)
-    } finally {
-      if (showLoading) {
-        setLoading(false)
-      }
-    }
-  }, [user.id])
-
-  useEffect(() => {
-    fetchTransactions()
-  }, [fetchTransactions])
 
 
   // Filter transactions based on current filters
@@ -584,6 +554,36 @@ const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, 
                         </span>
                       )}
                     </p>
+                    {/* Account information */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                      {transaction.plaid_accounts?.plaid_institutions?.logo ? (
+                        <img
+                          src={
+                            transaction.plaid_accounts.plaid_institutions.logo.startsWith('data:')
+                              ? transaction.plaid_accounts.plaid_institutions.logo
+                              : `data:image/png;base64,${transaction.plaid_accounts.plaid_institutions.logo}`
+                          }
+                          alt="Institution logo"
+                          style={{
+                            width: '14px',
+                            height: '14px',
+                            borderRadius: '3px',
+                            objectFit: 'contain'
+                          }}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none'
+                          }}
+                        />
+                      ) : null}
+                      <p style={{
+                        fontSize: '11px',
+                        color: colorSystem.textSecondary,
+                        margin: 0,
+                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                      }}>
+                        {transaction.plaid_accounts?.account_name}
+                      </p>
+                    </div>
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>

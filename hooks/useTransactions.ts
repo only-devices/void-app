@@ -1,0 +1,111 @@
+import { useState, useCallback, useEffect } from 'react'
+import { createClient } from '../utils/supabase/client'
+
+interface TransactionData {
+  id: string
+  merchant_name: string
+  description: string
+  date: string
+  amount: number
+  merchant_logo?: string
+  account_id: string
+  plaid_transaction_id: string
+  transaction_type?: string
+  pending?: boolean
+  payment_channel?: string
+  plaid_accounts?: {
+    account_name: string
+    plaid_institutions?: {
+      logo: string
+    }
+  }
+}
+
+interface UseTransactionsOptions {
+  limit?: number
+  includeAccountInfo?: boolean
+}
+
+export function useTransactions(userId: string, options: UseTransactionsOptions = {}) {
+  const { limit, includeAccountInfo = false } = options
+  const [transactions, setTransactions] = useState<TransactionData[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchTransactions = useCallback(async (showLoading = true) => {
+    try {
+      if (showLoading) {
+        setLoading(true)
+      }
+      setError(null)
+
+      const supabase = createClient()
+
+      let selectQuery = `
+        id,
+        merchant_name,
+        description,
+        date,
+        amount,
+        merchant_logo,
+        account_id,
+        plaid_transaction_id,
+        transaction_type,
+        pending,
+        payment_channel
+      `
+
+      if (includeAccountInfo) {
+        selectQuery += `,
+        plaid_accounts(
+          account_name,
+          plaid_institutions(
+            logo
+          )
+        )`
+      }
+
+      let query = supabase
+        .from('plaid_transactions')
+        .select(selectQuery)
+        .eq('user_id', userId)
+        .eq('hidden', false)
+        .eq('deleted', false)
+        .order('date', { ascending: false })
+
+      if (limit) {
+        query = query.limit(limit)
+      }
+
+      const { data, error } = await query
+
+      if (error) {
+        console.error('Error fetching transactions:', error)
+        setError(error.message)
+        setTransactions([])
+      } else if (data) {
+        console.log('Transactions data:', data)
+        setTransactions(data)
+      }
+    } catch (err) {
+      console.error('Error fetching transactions:', err)
+      setError('Failed to fetch transactions')
+      setTransactions([])
+    } finally {
+      setLoading(false)
+    }
+  }, [userId, limit, includeAccountInfo])
+
+  useEffect(() => {
+    if (userId) {
+      fetchTransactions()
+    }
+  }, [fetchTransactions, userId])
+
+  return {
+    transactions,
+    loading,
+    error,
+    refetch: fetchTransactions
+  }
+}

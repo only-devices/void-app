@@ -7,7 +7,6 @@ import {
   CreditCard,
   PiggyBank,
   ArrowUpRight,
-  ArrowDownRight,
   Link,
   ChevronRight
 } from 'lucide-react'
@@ -18,6 +17,7 @@ import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
 import { colors } from '../styles/colors'
 import { useRealtimeTransactions } from '../hooks/useRealtimeTransactions'
+import { useTransactions } from '../hooks/useTransactions'
 
 interface DashboardProps {
   user: any
@@ -32,8 +32,10 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   const [initialLoading, setInitialLoading] = useState(true) // For dashboard initialization
   const [loadingExit, setLoadingExit] = useState(false) // For exit animation
   const [isDarkMode, setIsDarkMode] = useState(true)
-  const [transactions, setTransactions] = useState<any[]>([])
-  const [transactionsLoading, setTransactionsLoading] = useState(true)
+  const { transactions, loading: transactionsLoading, refetch: refetchTransactions } = useTransactions(user.id, {
+    limit: 10,
+    includeAccountInfo: true
+  })
   const colorSystem = useColors(isDarkMode)
 
   // Use global PlaidLink context
@@ -79,41 +81,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }, [user.id])
 
-  const fetchTransactions = useCallback(async () => {
-    try {
-      setTransactionsLoading(true)
-      const supabase = createClient()
-
-      // Fetch transactions directly by user_id
-      const { data, error } = await supabase
-        .from('plaid_transactions')
-        .select('id, merchant_name, description, date, amount, merchant_logo')
-        .eq('user_id', user.id)
-        .eq('hidden', false)
-        .eq('deleted', false)
-        .order('date', { ascending: false })
-        .limit(10)
-
-      if (!error && data) {
-        setTransactions(data)
-      } else {
-        console.error('Error fetching transactions:', error)
-        setTransactions([])
-      }
-    } catch (error) {
-      console.error('Error fetching transactions:', error)
-      setTransactions([])
-    } finally {
-      setTransactionsLoading(false)
-    }
-  }, [user.id])
 
   useEffect(() => {
     if (user?.id) {
       fetchAccounts()
-      fetchTransactions()
     }
-  }, [user?.id, fetchAccounts, fetchTransactions])
+  }, [user?.id, fetchAccounts])
 
   // Handle initial loading state - show for a brief moment to cover initialization
   useEffect(() => {
@@ -140,9 +113,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     const handleRefreshDashboard = () => {
       // Reset loading states when refreshing from external events
       setLoading(true)
-      setTransactionsLoading(true)
       fetchAccounts()
-      fetchTransactions()
+      refetchTransactions()
     }
 
     if (typeof window !== 'undefined') {
@@ -151,12 +123,12 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
         window.removeEventListener('refreshDashboard', handleRefreshDashboard)
       }
     }
-  }, [fetchAccounts, fetchTransactions])
+  }, [fetchAccounts, refetchTransactions])
 
   // Setup Realtime transactions listener
   useRealtimeTransactions({
     userId: user?.id,
-    onTransactionChange: fetchTransactions,
+    onTransactionChange: refetchTransactions,
     enabled: true,
     initialLoading
   })
@@ -164,15 +136,14 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   const handlePlaidSuccess = useCallback((_item_id: string, _accounts: number) => {
     // Reset loading states and refresh data with proper coordination
     setLoading(true)
-    setTransactionsLoading(true)
 
     // Use a small delay to ensure proper coordination with GlobalPlaidLink handler
     // and to allow Plaid's backend processing to complete
     setTimeout(() => {
       fetchAccounts()
-      fetchTransactions()
+      refetchTransactions()
     }, 1000) // Increased delay to ensure backend sync completion
-  }, [fetchAccounts, fetchTransactions])
+  }, [fetchAccounts, refetchTransactions])
 
   const handlePlaidExit = useCallback(() => {
   }, [])
@@ -862,7 +833,41 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                         )}
                       </div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '40px' }}>
+                        {/* Account information */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '120px' }}>
+                          <div style={{ width: '16px', display: 'flex', justifyContent: 'center' }}>
+                            {transaction.plaid_accounts?.plaid_institutions?.logo ? (
+                              <img
+                                src={
+                                  transaction.plaid_accounts.plaid_institutions.logo.startsWith('data:')
+                                    ? transaction.plaid_accounts.plaid_institutions.logo
+                                    : `data:image/png;base64,${transaction.plaid_accounts.plaid_institutions.logo}`
+                                }
+                                alt="Institution logo"
+                                style={{
+                                  width: '16px',
+                                  height: '16px',
+                                  borderRadius: '3px',
+                                  objectFit: 'contain'
+                                }}
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).style.display = 'none'
+                                }}
+                              />
+                            ) : null}
+                          </div>
+                          <p style={{
+                            fontSize: '12px',
+                            color: colorSystem.textSecondary,
+                            margin: 0,
+                            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                          }}>
+                            {transaction.plaid_accounts?.account_name}
+                          </p>
+                        </div>
+                        {/* Amount and date */}
+                        <div style={{ textAlign: 'right' }}>
                       <p style={{
                         fontWeight: transaction.amount > 0 ? '600' : '800',
                         color: transaction.amount < 0 ? colorSystem.success.text : colorSystem.error.text,
@@ -878,6 +883,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                         margin: '2px 0 0 0',
                         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                       }}>{formatDate(transaction.date)}</p>
+                        </div>
                     </div>
                   </div>
                 </div>
