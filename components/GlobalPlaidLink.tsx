@@ -22,11 +22,6 @@ export function GlobalPlaidLinkProvider({ children }: GlobalPlaidLinkProviderPro
   const [openPlaidLink, setOpenPlaidLink] = useState<(() => void) | null>(null)
   const [user, setUser] = useState<any>(null)
 
-  console.log('🌍 GlobalPlaidLinkProvider render:', {
-    hasUser: !!user,
-    userId: user?.id,
-    hasOpenFunction: !!openPlaidLink
-  })
 
   // Listen for authentication state changes
   useEffect(() => {
@@ -37,10 +32,8 @@ export function GlobalPlaidLinkProvider({ children }: GlobalPlaidLinkProviderPro
       try {
         const { data: { session } } = await supabase.auth.getSession()
         if (session?.user) {
-          console.log('🌍 GlobalPlaidLink: Initial session detected, initializing for user:', session.user.id)
           setUser(session.user)
         } else {
-          console.log('🌍 GlobalPlaidLink: No initial session found')
           setUser(null)
           setOpenPlaidLink(null)
         }
@@ -50,20 +43,21 @@ export function GlobalPlaidLinkProvider({ children }: GlobalPlaidLinkProviderPro
     }
 
     // Listen for auth state changes (sign in/out)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      console.log('🌍 GlobalPlaidLink: Auth state changed:', event, session?.user?.id)
-
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session?.user) {
-        console.log('🌍 GlobalPlaidLink: User signed in, initializing PlaidLink for:', session.user.id)
         setUser(session.user)
       } else if (event === 'SIGNED_OUT') {
-        console.log('🌍 GlobalPlaidLink: User signed out, clearing PlaidLink state')
+        // Clear state immediately
         setUser(null)
         setOpenPlaidLink(null)
 
         // Clear token storage as well
-        if (typeof window !== 'undefined' && (window as any).clearPlaidLinkState) {
-          (window as any).clearPlaidLinkState()
+        try {
+          if (typeof window !== 'undefined' && (window as any).clearPlaidLinkState) {
+            (window as any).clearPlaidLinkState()
+          }
+        } catch (error) {
+          console.warn('Error clearing PlaidLink state on sign out:', error)
         }
       }
     })
@@ -71,18 +65,15 @@ export function GlobalPlaidLinkProvider({ children }: GlobalPlaidLinkProviderPro
     getInitialSession()
 
     return () => {
-      console.log('🌍 GlobalPlaidLink: Cleaning up auth listener')
       subscription.unsubscribe()
     }
   }, [])
 
   const handlePlaidLinkReady = useCallback((openFunc: () => void) => {
-    console.log('🚀 Global PlaidLink ready, open function available')
     setOpenPlaidLink(() => openFunc)
   }, [])
 
   const handlePlaidSuccess = useCallback((item_id: string, accounts: number) => {
-    console.log('Global PlaidLink success:', { item_id, accounts })
     // Trigger a dashboard refresh event
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('refreshDashboard'))
@@ -91,15 +82,12 @@ export function GlobalPlaidLinkProvider({ children }: GlobalPlaidLinkProviderPro
   }, [])
 
   const handlePlaidExit = useCallback(() => {
-    console.log('Global PlaidLink exit')
   }, [])
 
   // Cleanup function for sign out
   const clearGlobalPlaidState = useCallback(() => {
-    console.log('🧹 Clearing global PlaidLink state for sign out...')
     setOpenPlaidLink(null)
     setUser(null)
-    console.log('✅ Global PlaidLink state cleared')
   }, [])
 
   // Expose cleanup function globally for sign out

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
   Home,
   CreditCard,
@@ -18,12 +18,621 @@ import {
   RefreshCw,
   MoreHorizontal,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  Filter,
+  Search,
+  ArrowUpRight,
+  ArrowDownRight,
+  ChevronDown
 } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 import PlaidLink from './PlaidLink'
 import { useGlobalPlaidLink } from './GlobalPlaidLink'
-import { colors } from '../styles/colors'
+import { createClient } from '../utils/supabase/client'
+
+interface TransactionsPageProps {
+  user: any
+  colorSystem: any
+  isDarkMode: boolean
+  accounts: any[]
+}
+
+interface TransactionDetailsProps {
+  transaction: any
+  colorSystem: any
+  isDarkMode: boolean
+  onClose: () => void
+}
+
+// Transaction Details Modal Component
+const TransactionDetailsModal: React.FC<TransactionDetailsProps> = ({ transaction, colorSystem, isDarkMode, onClose }) => {
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    })
+  }
+
+  return (
+    <div style={{
+      position: 'fixed',
+      inset: 0,
+      zIndex: 50,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center'
+    }}>
+      {/* Backdrop */}
+      <div
+        onClick={onClose}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.3)',
+          backdropFilter: 'blur(4px)'
+        }}
+      />
+
+      {/* Modal */}
+      <div style={{
+        position: 'relative',
+        width: '100%',
+        maxWidth: '500px',
+        margin: '0 16px',
+        borderRadius: '16px',
+        padding: '24px',
+        background: colorSystem.surface,
+        border: `2px solid ${colorSystem.border}`,
+        boxShadow: isDarkMode
+          ? '0 20px 25px -5px rgba(0, 0, 0, 0.4)'
+          : '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+        maxHeight: '80vh',
+        overflowY: 'auto'
+      }}>
+        {/* Header */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '24px'
+        }}>
+          <h3 style={{
+            fontSize: '20px',
+            fontWeight: '600',
+            color: colorSystem.textPrimary,
+            margin: 0,
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>Transaction Details</h3>
+          <button
+            onClick={onClose}
+            style={{
+              padding: '8px',
+              borderRadius: '8px',
+              border: 'none',
+              background: 'transparent',
+              color: colorSystem.textSecondary,
+              cursor: 'pointer'
+            }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Transaction Info */}
+        <div style={{ marginBottom: '32px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden'
+            }}>
+              {transaction.merchant_logo ? (
+                <img
+                  src={transaction.merchant_logo}
+                  alt={transaction.merchant_name || 'Merchant'}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    borderRadius: '50%'
+                  }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fallbackIcon = e.currentTarget.nextElementSibling as HTMLElement;
+                    if (fallbackIcon) fallbackIcon.style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div style={{
+                display: transaction.merchant_logo ? 'none' : 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%'
+              }}>
+                {transaction.amount < 0 ? (
+                  <ArrowDownRight size={24} color={colorSystem.warning.text} />
+                ) : (
+                  <ArrowUpRight size={24} color={colorSystem.success.text} />
+                )}
+              </div>
+            </div>
+            <div>
+              <h4 style={{
+                fontSize: '18px',
+                fontWeight: '600',
+                margin: 0,
+                color: colorSystem.textPrimary,
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                {transaction.merchant_name || transaction.description}
+              </h4>
+              <p style={{
+                fontSize: '14px',
+                color: colorSystem.textSecondary,
+                margin: '4px 0 0 0',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                {formatDate(transaction.date)}
+              </p>
+            </div>
+          </div>
+
+          {/* Amount Display */}
+          <div style={{
+            padding: '20px',
+            background: colorSystem.surface,
+            borderRadius: '12px',
+            border: `1px solid ${colorSystem.border}`,
+            textAlign: 'center',
+            marginBottom: '24px'
+          }}>
+            <p style={{
+              fontSize: '12px',
+              color: colorSystem.textSecondary,
+              margin: '0 0 8px 0',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>Amount</p>
+            <p style={{
+              fontSize: '28px',
+              fontWeight: '700',
+              margin: 0,
+              color: transaction.amount < 0 ? colorSystem.warning.text : colorSystem.success.text,
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              {formatCurrency(Math.abs(transaction.amount))}
+            </p>
+          </div>
+
+          {/* Transaction Details Grid */}
+          <div style={{ marginBottom: '24px' }}>
+            {[
+              { label: 'Transaction ID', value: transaction.plaid_transaction_id },
+              { label: 'Account ID', value: transaction.account_id },
+              { label: 'Type', value: transaction.transaction_type },
+              { label: 'Payment Channel', value: transaction.payment_channel },
+              { label: 'Status', value: transaction.pending ? 'Pending' : 'Completed' }
+            ].map((detail, index) => (
+              <div key={index} style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '12px 0',
+                borderBottom: index < 4 ? `1px solid ${colorSystem.border}` : 'none'
+              }}>
+                <span style={{
+                  fontSize: '14px',
+                  color: colorSystem.textSecondary,
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>{detail.label}</span>
+                <span style={{
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  color: colorSystem.textPrimary,
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  textAlign: 'right',
+                  maxWidth: '60%',
+                  wordBreak: 'break-word'
+                }}>{detail.value || 'N/A'}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Main Transactions Page Component
+const TransactionsPage: React.FC<TransactionsPageProps> = ({ user, colorSystem, isDarkMode, accounts }) => {
+  const [transactions, setTransactions] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedTransaction, setSelectedTransaction] = useState<any>(null)
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
+
+  // Filter states
+  const [selectedAccount, setSelectedAccount] = useState<string>('all')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [dateRange, setDateRange] = useState<string>('all')
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount)
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    })
+  }
+
+  const fetchTransactions = useCallback(async () => {
+    try {
+      setLoading(true)
+      const supabase = createClient()
+
+      let query = supabase
+        .from('plaid_transactions')
+        .select('account_id, plaid_transaction_id, amount, date, description, merchant_name, transaction_type, pending, merchant_logo, payment_channel')
+        .eq('user_id', user.id)
+        .eq('hidden', false)
+        .eq('deleted', false)
+        .order('date', { ascending: false })
+
+      const { data, error } = await query
+
+      if (!error && data) {
+        setTransactions(data)
+      }
+    } catch (error) {
+      console.error('Error fetching transactions:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [user.id])
+
+  useEffect(() => {
+    fetchTransactions()
+  }, [fetchTransactions])
+
+  // Filter transactions based on current filters
+  const filteredTransactions = transactions.filter(transaction => {
+    const matchesAccount = selectedAccount === 'all' || transaction.account_id === selectedAccount
+    const matchesSearch = searchTerm === '' ||
+      transaction.merchant_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      transaction.description?.toLowerCase().includes(searchTerm.toLowerCase())
+
+    let matchesDate = true
+    if (dateRange !== 'all') {
+      const transactionDate = new Date(transaction.date)
+      const now = new Date()
+
+      switch (dateRange) {
+        case 'week':
+          matchesDate = transactionDate >= new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+          break
+        case 'month':
+          matchesDate = transactionDate >= new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+          break
+        case 'quarter':
+          matchesDate = transactionDate >= new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
+          break
+      }
+    }
+
+    return matchesAccount && matchesSearch && matchesDate
+  })
+
+  const openTransactionDetails = (transaction: any) => {
+    setSelectedTransaction(transaction)
+    setIsDetailsModalOpen(true)
+  }
+
+  return (
+    <div style={{ padding: '32px' }}>
+      <h1 style={{
+        fontSize: '28px',
+        fontWeight: 'bold',
+        marginBottom: '24px',
+        color: colorSystem.textPrimary,
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+      }}>
+        Transactions
+      </h1>
+
+      {/* Filters Section */}
+      <div style={{
+        background: colorSystem.surface,
+        borderRadius: '12px',
+        padding: '24px',
+        marginBottom: '24px',
+        border: `1px solid ${colorSystem.border}`
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+          <Filter size={20} color={colorSystem.textSecondary} />
+          <h3 style={{
+            fontSize: '16px',
+            fontWeight: '600',
+            margin: 0,
+            color: colorSystem.textPrimary,
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            Filters
+          </h3>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          {/* Account Filter */}
+          <div>
+            <label style={{
+              fontSize: '12px',
+              color: colorSystem.textSecondary,
+              marginBottom: '8px',
+              display: 'block',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              Account
+            </label>
+            <select
+              value={selectedAccount}
+              onChange={(e) => setSelectedAccount(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: `1px solid ${colorSystem.border}`,
+                background: colorSystem.surface,
+                color: colorSystem.textPrimary,
+                fontSize: '14px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}
+            >
+              <option value="all">All Accounts</option>
+              {accounts.map(account => (
+                <option key={account.id} value={account.id}>
+                  {account.account_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Range Filter */}
+          <div>
+            <label style={{
+              fontSize: '12px',
+              color: colorSystem.textSecondary,
+              marginBottom: '8px',
+              display: 'block',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              Date Range
+            </label>
+            <select
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: `1px solid ${colorSystem.border}`,
+                background: colorSystem.surface,
+                color: colorSystem.textPrimary,
+                fontSize: '14px',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}
+            >
+              <option value="all">All Time</option>
+              <option value="week">Last Week</option>
+              <option value="month">Last Month</option>
+              <option value="quarter">Last 3 Months</option>
+            </select>
+          </div>
+
+          {/* Search Filter */}
+          <div style={{ gridColumn: 'span 2' }}>
+            <label style={{
+              fontSize: '12px',
+              color: colorSystem.textSecondary,
+              marginBottom: '8px',
+              display: 'block',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              Search Merchant or Description
+            </label>
+            <div style={{ position: 'relative' }}>
+              <Search
+                size={16}
+                color={colorSystem.textSecondary}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)'
+                }}
+              />
+              <input
+                type="text"
+                placeholder="Search transactions..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 12px 8px 36px',
+                  borderRadius: '8px',
+                  border: `1px solid ${colorSystem.border}`,
+                  background: colorSystem.surface,
+                  color: colorSystem.textPrimary,
+                  fontSize: '14px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  outline: 'none'
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Transactions List */}
+      <div style={{
+        background: colorSystem.surface,
+        borderRadius: '12px',
+        border: `1px solid ${colorSystem.border}`,
+        overflow: 'hidden'
+      }}>
+        {loading ? (
+          <div style={{
+            padding: '60px',
+            textAlign: 'center',
+            color: colorSystem.textSecondary
+          }}>
+            Loading transactions...
+          </div>
+        ) : filteredTransactions.length === 0 ? (
+          <div style={{
+            padding: '60px',
+            textAlign: 'center',
+            color: colorSystem.textSecondary
+          }}>
+            No transactions found matching your filters
+          </div>
+        ) : (
+          filteredTransactions.map((transaction, index) => (
+            <div
+              key={transaction.plaid_transaction_id}
+              onClick={() => openTransactionDetails(transaction)}
+              style={{
+                padding: '16px 24px',
+                borderBottom: index < filteredTransactions.length - 1 ? `1px solid ${colorSystem.border}` : 'none',
+                cursor: 'pointer',
+                transition: 'background-color 0.2s',
+                background: 'transparent'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f9fafb'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'transparent'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden'
+                  }}>
+                    {transaction.merchant_logo ? (
+                      <img
+                        src={transaction.merchant_logo}
+                        alt={transaction.merchant_name || 'Merchant'}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          borderRadius: '50%'
+                        }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                          const fallbackIcon = e.currentTarget.nextElementSibling as HTMLElement;
+                          if (fallbackIcon) fallbackIcon.style.display = 'flex';
+                        }}
+                      />
+                    ) : null}
+                    <div style={{
+                      display: transaction.merchant_logo ? 'none' : 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '100%',
+                      height: '100%'
+                    }}>
+                      {transaction.amount < 0 ? (
+                        <ArrowDownRight size={20} color={colorSystem.warning.text} />
+                      ) : (
+                        <ArrowUpRight size={20} color={colorSystem.success.text} />
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <p style={{
+                      fontWeight: '600',
+                      margin: 0,
+                      fontSize: '15px',
+                      color: colorSystem.textPrimary,
+                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                    }}>
+                      {transaction.merchant_name || transaction.description}
+                    </p>
+                    <p style={{
+                      fontSize: '13px',
+                      color: colorSystem.textSecondary,
+                      margin: '2px 0 0 0',
+                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                    }}>
+                      {formatDate(transaction.date)}
+                      {transaction.pending && (
+                        <span style={{
+                          marginLeft: '8px',
+                          padding: '2px 6px',
+                          fontSize: '10px',
+                          backgroundColor: colorSystem.warning.background,
+                          color: colorSystem.warning.text,
+                          borderRadius: '4px'
+                        }}>
+                          PENDING
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <p style={{
+                    fontWeight: '600',
+                    margin: 0,
+                    fontSize: '15px',
+                    color: transaction.amount < 0 ? colorSystem.warning.text : colorSystem.success.text,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                  }}>
+                    {transaction.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(transaction.amount))}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Transaction Details Modal */}
+      {isDetailsModalOpen && selectedTransaction && (
+        <TransactionDetailsModal
+          transaction={selectedTransaction}
+          colorSystem={colorSystem}
+          isDarkMode={isDarkMode}
+          onClose={() => setIsDetailsModalOpen(false)}
+        />
+      )}
+    </div>
+  )
+}
 
 interface LayoutProps {
   children: React.ReactNode
@@ -94,23 +703,42 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   }
 
   const handleSignOut = async () => {
-    console.log('🚪 Starting sign out process...')
 
-    // Clear PlaidLink state before signing out
-    if (typeof window !== 'undefined') {
-      if ((window as any).clearPlaidLinkState) {
-        (window as any).clearPlaidLinkState()
+    try {
+      // Clear PlaidLink state before signing out
+      if (typeof window !== 'undefined') {
+        try {
+          if ((window as any).clearPlaidLinkState) {
+            (window as any).clearPlaidLinkState()
+          }
+          if ((window as any).clearGlobalPlaidState) {
+            (window as any).clearGlobalPlaidState()
+          }
+        } catch (error) {
+          console.warn('Error clearing PlaidLink state:', error)
+        }
       }
-      if ((window as any).clearGlobalPlaidState) {
-        (window as any).clearGlobalPlaidState()
+
+      const { createClient } = await import('../utils/supabase/client')
+      const supabase = createClient()
+
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        console.error('Sign out error:', error)
+        // Force redirect even if sign out fails
       }
+
+
+      // Force redirect with a small delay to ensure cleanup
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 100)
+
+    } catch (error) {
+      console.error('Sign out process failed:', error)
+      // Force redirect as fallback
+      window.location.href = '/'
     }
-
-    const { createClient } = await import('../utils/supabase/client')
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    console.log('✅ Sign out completed, redirecting...')
-    window.location.href = '/'
   }
 
   const handleNavClick = (navId: string) => {
@@ -123,13 +751,11 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
   // Plaid Link handlers
   const handlePlaidSuccess = (item_id: string, accounts: number) => {
-    console.log('Plaid Link successful:', { item_id, accounts })
     // Refresh accounts after successful link
     fetchAccountsData()
   }
 
   const handlePlaidExit = () => {
-    console.log('Plaid Link exited')
   }
 
   // Handle account deletion
@@ -143,14 +769,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
       const { createClient } = await import('../utils/supabase/client')
       const supabase = createClient()
 
-      console.log('Attempting to delete account for user:', user.id)
 
       // First try the RPC function
       const { data, error } = await supabase.rpc('mark_user_for_deletion', {
         p_user_id: user.id
       })
 
-      console.log('RPC result:', { data, error })
 
       if (error) {
         console.error('RPC function failed, trying direct table update:', error)
@@ -166,9 +790,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           throw new Error(`Failed to mark account for deletion: ${profileError.message}`)
         }
 
-        console.log('Profile marked for deletion via direct update')
       } else {
-        console.log('User marked for deletion successfully via RPC function')
       }
 
       // Close modal and show success (optionally redirect to logout)
@@ -217,7 +839,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
           if (response.ok) {
             const result = await response.json()
-            console.log('Institution refresh result:', result)
           } else {
             console.error('Institution refresh failed with status:', response.status)
           }
@@ -479,7 +1100,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
 
                     {/* Accounts List */}
                     <div>
-                      {institution.accounts.map((account, index) => (
+                      {institution.accounts.map((account: any, index: number) => (
                         <div
                           key={account.id}
                           onClick={() => {
@@ -525,7 +1146,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
                                 fontWeight: '500',
                                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                               }}>
-                                ****{account.mask}
+                                ••••{account.mask}
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
@@ -576,34 +1197,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
           </div>
         )
       case 'transactions':
-        return (
-          <div style={{ padding: '32px' }}>
-            <h1 style={{ fontSize: '28px', fontWeight: 'bold', marginBottom: '24px', color: colorSystem.textPrimary, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions</h1>
-            <div style={{
-              background: colorSystem.surface,
-              borderRadius: '12px',
-              padding: '40px 32px',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-              border: `2px solid ${colorSystem.border}`,
-              textAlign: 'center'
-            }}>
-              <div style={{
-                width: '80px',
-                height: '80px',
-                borderRadius: '50%',
-                background: colorSystem.gradients.accent,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 24px'
-              }}>
-                <TrendingUp size={40} color={colorSystem.colors.white} />
-              </div>
-              <h3 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '12px', color: colorSystem.textPrimary, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>Transactions Page</h3>
-              <p style={{ color: colorSystem.textSecondary, fontSize: '16px', lineHeight: '1.5', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>View and categorize your transactions here.</p>
-            </div>
-          </div>
-        )
+        return <TransactionsPage user={user} colorSystem={colorSystem} isDarkMode={isDarkMode} accounts={accounts} />
       case 'settings':
         return (
           <div style={{ padding: '32px' }}>

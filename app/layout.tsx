@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import { GlobalPlaidLinkProvider } from '../components/GlobalPlaidLink'
+import ToastProvider from '../components/ToastProvider'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -38,6 +39,7 @@ export default function RootLayout({
       <body className={`${inter.className} antialiased`} suppressHydrationWarning>
         <GlobalPlaidLinkProvider>
           {children}
+          <ToastProvider />
         </GlobalPlaidLinkProvider>
       </body>
     </html>

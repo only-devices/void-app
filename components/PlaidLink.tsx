@@ -40,10 +40,8 @@ if (typeof window !== 'undefined') {
 
   // Cleanup function for sign out
   (window as any).clearPlaidLinkState = () => {
-    console.log('🧹 Clearing PlaidLink state for sign out...')
     tokenStore = null
     tokenCreationLock = null
-    console.log('✅ PlaidLink state cleared')
   }
 }
 
@@ -54,13 +52,11 @@ function isTokenValid(store: typeof tokenStore): boolean {
   const expiration = new Date(store.expiration)
   const isValid = expiration > now
   if (!isValid) {
-    console.log('Token expired:', expiration.toISOString(), 'vs now:', now.toISOString())
   }
   return isValid
 }
 
 function storeToken(token: string, expiration: string, userId: string, isLayer: boolean, layerEligible?: boolean | null, phoneNumber?: string | null) {
-  console.log('Storing Link token until:', expiration)
   tokenStore = { token, expiration, userId, isLayer, layerEligible, phoneNumber }
 }
 
@@ -124,7 +120,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
     })
 
     return () => {
-      console.log('🚨 PlaidLink component UNMOUNTING - this should NOT happen with global instance!')
       console.log('Token store at unmount:', {
         hasTokenStore: !!tokenStore,
         tokenValid: tokenStore ? isTokenValid(tokenStore) : false,
@@ -410,16 +405,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   }
 
   const { open, ready, submit } = usePlaidLink(config)
-
-  // Log the config and state for debugging
-  console.log('PlaidLink config and state:', {
-    hasToken: !!config.token,
-    token: config.token?.substring(0, 20) + '...', // Show first 20 chars only
-    isLayer,
-    layerEligible,
-    profilePhone,
-    ready
-  })
 
   // Expose the open function when ready
   useEffect(() => {

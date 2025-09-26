@@ -17,6 +17,7 @@ import { useGlobalPlaidLink } from './GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
 import { colors } from '../styles/colors'
+import { useRealtimeTransactions } from '../hooks/useRealtimeTransactions'
 
 interface DashboardProps {
   user: any
@@ -31,6 +32,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   const [initialLoading, setInitialLoading] = useState(true) // For dashboard initialization
   const [loadingExit, setLoadingExit] = useState(false) // For exit animation
   const [isDarkMode, setIsDarkMode] = useState(true)
+  const [transactions, setTransactions] = useState<any[]>([])
+  const [transactionsLoading, setTransactionsLoading] = useState(true)
   const colorSystem = useColors(isDarkMode)
 
   // Use global PlaidLink context
@@ -58,6 +61,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   useEffect(() => {
     if (user?.id) {
       fetchAccounts()
+      fetchTransactions()
     }
   }, [user?.id])
 
@@ -85,6 +89,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   useEffect(() => {
     const handleRefreshDashboard = () => {
       fetchAccounts()
+      fetchTransactions()
     }
 
     if (typeof window !== 'undefined') {
@@ -116,14 +121,50 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }
   }, [user.id])
 
+  const fetchTransactions = useCallback(async () => {
+    try {
+      setTransactionsLoading(true)
+      const supabase = createClient()
+
+      // Fetch transactions directly by user_id
+      const { data, error } = await supabase
+        .from('plaid_transactions')
+        .select('id, merchant_name, description, date, amount, merchant_logo')
+        .eq('user_id', user.id)
+        .eq('hidden', false)
+        .eq('deleted', false)
+        .order('date', { ascending: false })
+        .limit(10)
+
+      if (!error && data) {
+        setTransactions(data)
+      } else {
+        console.error('Error fetching transactions:', error)
+        setTransactions([])
+      }
+    } catch (error) {
+      console.error('Error fetching transactions:', error)
+      setTransactions([])
+    } finally {
+      setTransactionsLoading(false)
+    }
+  }, [user.id])
+
+  // Setup Realtime transactions listener
+  useRealtimeTransactions({
+    userId: user?.id,
+    onTransactionChange: fetchTransactions,
+    enabled: true,
+    initialLoading
+  })
+
   const handlePlaidSuccess = useCallback((item_id: string, accounts: number) => {
-    console.log('Plaid Link successful:', { item_id, accounts })
-    // Refresh accounts after successful link
+    // Refresh accounts and transactions after successful link
     fetchAccounts()
-  }, [fetchAccounts])
+    fetchTransactions()
+  }, [fetchAccounts, fetchTransactions])
 
   const handlePlaidExit = useCallback(() => {
-    console.log('Plaid Link exited')
   }, [])
 
   const formatCurrency = (amount: number) => {
@@ -133,14 +174,13 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
     }).format(amount)
   }
 
-  // Mock data for demo purposes
-  const recentTransactions = [
-    { id: 1, description: 'Starbucks Coffee', amount: -4.85, date: '2025-01-15', category: 'Food & Drink' },
-    { id: 2, description: 'Salary Deposit', amount: 3250.00, date: '2025-01-15', category: 'Income' },
-    { id: 3, description: 'Electric Bill', amount: -127.45, date: '2025-01-14', category: 'Utilities' },
-    { id: 4, description: 'Gas Station', amount: -45.20, date: '2025-01-14', category: 'Transportation' },
-    { id: 5, description: 'Online Purchase', amount: -89.99, date: '2025-01-13', category: 'Shopping' },
-  ]
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    })
+  }
 
   return (
     <Layout user={user} userRole={userRole}>
@@ -456,8 +496,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
           </div>
 
           {loading ? (
-            <div style={{ 
-              textAlign: 'center', 
+            <div style={{
+              textAlign: 'center',
               padding: '32px',
               background: `${colorSystem.colors.white}`,
               borderRadius: '12px',
@@ -473,8 +513,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                 borderRadius: '50%',
                 animation: 'spin 1s linear infinite'
               }} />
-              <p style={{ 
-                marginTop: '16px', 
+              <p style={{
+                marginTop: '16px',
                 color: `${colors.white}`,
                 fontSize: '14px',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -501,15 +541,15 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }}>
                 <Link size={36} color="colors.primary[500]" />
               </div>
-              <h3 style={{ 
-                fontSize: '18px', 
-                fontWeight: '600', 
+              <h3 style={{
+                fontSize: '18px',
+                fontWeight: '600',
                 marginBottom: '8px',
                 color: colorSystem.textPrimary,
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>No accounts connected</h3>
-              <p style={{ 
-                color: `${colors.white}`, 
+              <p style={{
+                color: `${colors.white}`,
                 marginBottom: '20px',
                 fontSize: '14px',
                 lineHeight: '1.5',
@@ -564,7 +604,6 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                         }}
                         onError={(e) => {
                           // Hide broken images and log for debugging
-                          console.log('Failed to load logo for:', account.institution_display_name || account.institution_name)
                           ;(e.target as HTMLImageElement).style.display = 'none'
                         }}
                       />
@@ -588,7 +627,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       <h3 style={{ fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary, fontSize: '16px' }}>{account.account_name}</h3>
                     </div>
                     <span style={{
-                      fontSize: '12px',
+                      fontSize: '14px',
                       padding: '4px 10px',
                       background: colorSystem.accentGoldLight,
                       borderRadius: '12px',
@@ -596,7 +635,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
                       fontWeight: '500',
                       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                     }}>
-                      ****{account.mask}
+                      ••••{account.mask}
                     </span>
                   </div>
                   <p style={{
@@ -686,7 +725,10 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
 
         {/* Recent Transactions */}
         <div style={{ marginTop: '32px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Recent Transactions</h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: '600', margin: 0, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: colorSystem.textPrimary }}>Recent Transactions</h2>
+
+          </div>
           <div style={{
             background: colorSystem.surface,
             borderRadius: '12px',
@@ -694,73 +736,146 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             border: `1px solid ${colorSystem.border}`,
             overflow: 'hidden'
           }}>
-            {recentTransactions.map((transaction, index) => (
-              <div key={transaction.id} style={{
-                padding: '16px 20px',
-                borderBottom: index !== recentTransactions.length - 1
-                  ? `1px solid ${colorSystem.border}`
-                  : 'none',
-                background: isDarkMode ? '#374151' : '#f9fafb',
-                transition: 'background-color 0.2s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = isDarkMode ? '#4b5563' : '#f3f4f6'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = isDarkMode ? '#374151' : '#f9fafb'
+            {transactionsLoading ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '32px',
+                background: colorSystem.surface
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
-                      {transaction.amount < 0 ? (
-                        <ArrowDownRight size={20} color={colorSystem.warning.text} />
-                      ) : (
-                        <ArrowUpRight size={20} color={colorSystem.success.text} />
-                      )}
+                <div style={{
+                  display: 'inline-block',
+                  width: '32px',
+                  height: '32px',
+                  border: '3px solid colors.neutral[100]',
+                  borderTop: '3px solid colors.primary[500]',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite'
+                }} />
+                <p style={{
+                  marginTop: '16px',
+                  color: colorSystem.textSecondary,
+                  fontSize: '14px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>Loading transactions...</p>
+              </div>
+            ) : transactions.length === 0 ? (
+              <div style={{
+                padding: '48px 24px',
+                textAlign: 'center',
+                background: colorSystem.surface
+              }}>
+                <p style={{
+                  color: colorSystem.textSecondary,
+                  fontSize: '16px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>No transactions found</p>
+                <p style={{
+                  color: colorSystem.textSecondary,
+                  fontSize: '14px',
+                  marginTop: '8px',
+                  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                }}>Transactions will appear here once you connect your accounts and they sync.</p>
+              </div>
+            ) : (
+              transactions.map((transaction, index) => (
+                <div key={transaction.id} style={{
+                  padding: '16px 20px',
+                  borderBottom: index !== transactions.length - 1
+                    ? `1px solid ${colorSystem.border}`
+                    : 'none',
+                  background: isDarkMode ? '#374151' : '#f9fafb',
+                  transition: 'background-color 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = isDarkMode ? '#4b5563' : '#f3f4f6'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = isDarkMode ? '#374151' : '#f9fafb'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden'
+                      }}>
+                        {transaction.merchant_logo ? (
+                          <img
+                            src={transaction.merchant_logo}
+                            alt={transaction.merchant_name || 'Merchant'}
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              borderRadius: '50%'
+                            }}
+                            onError={(e) => {
+                              // Fallback to arrow icon if image fails to load
+                              e.currentTarget.style.display = 'none';
+                              const fallbackIcon = e.currentTarget.nextElementSibling as HTMLElement;
+                              if (fallbackIcon) fallbackIcon.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <div style={{
+                          display: transaction.merchant_logo ? 'none' : 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%'
+                        }}>
+                          {transaction.amount < 0 ? (
+                            <ArrowDownRight size={20} color={colorSystem.warning.text} />
+                          ) : (
+                            <ArrowUpRight size={20} color={colorSystem.success.text} />
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <p style={{
+                          fontWeight: '600',
+                          margin: 0,
+                          fontSize: '15px',
+                          color: colorSystem.textPrimary,
+                          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                        }}>
+                          {transaction.merchant_name || transaction.description}
+                        </p>
+                        {transaction.merchant_name && transaction.description !== transaction.merchant_name && (
+                          <p style={{
+                            fontSize: '13px',
+                            color: colorSystem.textSecondary,
+                            margin: '2px 0 0 0',
+                            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+                          }}>{transaction.description}</p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <p style={{ 
-                        fontWeight: '600', 
-                        margin: 0, 
-                        fontSize: '15px',
-                        color: colorSystem.textPrimary,
-                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                      }}>{transaction.description}</p>
+                    <div style={{ textAlign: 'right' }}>
                       <p style={{
-                        fontSize: '13px',
+                        fontWeight: '700',
+                        color: transaction.amount > 0 ? colorSystem.success.text : colorSystem.error.text,
+                        margin: 0,
+                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                        fontSize: '15px'
+                      }}>
+                        {transaction.amount > 0 ? '+' : ''}{formatCurrency(Math.abs(transaction.amount))}
+                      </p>
+                      <p style={{
+                        fontSize: '12px',
                         color: colorSystem.textSecondary,
                         margin: '2px 0 0 0',
                         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                      }}>{transaction.category}</p>
+                      }}>{formatDate(transaction.date)}</p>
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <p style={{
-                      fontWeight: '700',
-                      color: transaction.amount > 0 ? colorSystem.success.text : colorSystem.error.text,
-                      margin: 0,
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-                      fontSize: '15px'
-                    }}>
-                      {transaction.amount > 0 ? '+' : ''}{formatCurrency(transaction.amount)}
-                    </p>
-                    <p style={{
-                      fontSize: '12px',
-                      color: colorSystem.textSecondary,
-                      margin: '2px 0 0 0',
-                      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-                    }}>{transaction.date}</p>
-                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
         </div>

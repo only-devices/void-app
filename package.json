@@ -17,6 +17,7 @@
     "plaid": "^38.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-hot-toast": "^2.6.0",
     "react-plaid-link": "^3.3.2"
   },
   "devDependencies": {
