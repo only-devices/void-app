@@ -10,9 +10,11 @@
     "cleanup:deleted-items": "node scripts/cleanup-deleted-items.js"
   },
   "dependencies": {
+    "@sentry/nextjs": "^10.15.0",
     "@supabase/ssr": "^0.5.1",
     "@supabase/supabase-js": "^2.45.4",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/analytics": "^1.5.0",
     "lucide-react": "^0.263.1",
     "next": "^15.4.0",
     "plaid": "^38.1.0",

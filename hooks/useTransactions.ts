@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { createClient } from '../utils/supabase/client'
+import { logger } from '../utils/logger'
 
 interface TransactionData {
   id: string
@@ -80,15 +81,28 @@ export function useTransactions(userId: string, options: UseTransactionsOptions 
       const { data, error } = await query
 
       if (error) {
-        console.error('Error fetching transactions:', error)
+        logger.error('Error fetching transactions from Supabase', error, {
+          userId,
+          limit,
+          includeAccountInfo
+        })
         setError(error.message)
         setTransactions([])
       } else if (data) {
-        console.log('Transactions data:', data)
-        setTransactions(data)
+        logger.info('Successfully fetched transactions', {
+          userId,
+          transactionCount: data.length,
+          limit,
+          includeAccountInfo
+        })
+        setTransactions(data as unknown as TransactionData[])
       }
     } catch (err) {
-      console.error('Error fetching transactions:', err)
+      logger.error('Unexpected error fetching transactions', err as Error, {
+        userId,
+        limit,
+        includeAccountInfo
+      })
       setError('Failed to fetch transactions')
       setTransactions([])
     } finally {

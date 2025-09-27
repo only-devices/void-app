@@ -3,6 +3,8 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { GlobalPlaidLinkProvider } from '../components/GlobalPlaidLink'
 import ToastProvider from '../components/ToastProvider'
+import { Analytics } from '@vercel/analytics/react'
+import '../instrumentation-client'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -41,6 +43,7 @@ export default function RootLayout({
           {children}
           <ToastProvider />
         </GlobalPlaidLinkProvider>
+        <Analytics />
       </body>
     </html>
   )
