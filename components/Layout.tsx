@@ -28,7 +28,6 @@ import {
 } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 import { useTransactions } from '../hooks/useTransactions'
-import { useGlobalPlaidLink } from './GlobalPlaidLink'
 import TransactionsTable from './TransactionsTable'
 
 interface TransactionsPageProps {
@@ -510,8 +509,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, userRole }) => {
   const [activeNav, setActiveNav] = useState('dashboard')
   const [currentPage, setCurrentPage] = useState('dashboard')
 
-  // Use global PlaidLink context
-  const { openPlaidLink } = useGlobalPlaidLink()
 
   // Accounts management state
   const [accounts, setAccounts] = useState<any[]>([])

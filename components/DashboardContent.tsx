@@ -12,7 +12,6 @@ import {
 } from 'lucide-react'
 import { Layout } from './Layout'
 import PlaidLink from './PlaidLink'
-import { useGlobalPlaidLink } from './GlobalPlaidLink'
 import { createClient } from '../utils/supabase/client'
 import { useColors } from '../hooks/useColors'
 import { colors } from '../styles/colors'
@@ -38,8 +37,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   })
   const colorSystem = useColors(isDarkMode)
 
-  // Use global PlaidLink context
-  const { openPlaidLink } = useGlobalPlaidLink()
+  // PlaidLink will handle its own state and events
 
   // Detect dark mode from document class
   useEffect(() => {
@@ -136,14 +134,7 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
   const handlePlaidSuccess = useCallback((_item_id: string, _accounts: number) => {
     // Reset loading states and refresh data with proper coordination
     setLoading(true)
-
-    // Use a small delay to ensure proper coordination with GlobalPlaidLink handler
-    // and to allow Plaid's backend processing to complete
-    setTimeout(() => {
-      fetchAccounts()
-      refetchTransactions()
-    }, 1000) // Increased delay to ensure backend sync completion
-  }, [fetchAccounts, refetchTransactions])
+  }, [])
 
   const handlePlaidExit = useCallback(() => {
   }, [])
@@ -467,9 +458,8 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               userId={user.id}
               onSuccess={handlePlaidSuccess}
               onExit={handlePlaidExit}
-              onOpen={openPlaidLink || undefined}
               modal={true}
-              autoCreateToken={false}
+              autoCreateToken={true}
             />
           </div>
 
@@ -477,23 +467,23 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
             <div style={{
               textAlign: 'center',
               padding: '32px',
-              background: `${colorSystem.colors.white}`,
+              background: colorSystem.surface,
               borderRadius: '12px',
               boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-              border: '1px solid colors.neutral[200]'
+              border: `1px solid ${colorSystem.border}`
             }}>
               <div style={{
                 display: 'inline-block',
                 width: '32px',
                 height: '32px',
-                border: '3px solid colors.neutral[100]',
-                borderTop: '3px solid colors.primary[500]',
+                border: '3px solid #e5e7eb',
+                borderTop: '3px solid #3b82f6',
                 borderRadius: '50%',
                 animation: 'spin 1s linear infinite'
               }} />
               <p style={{
                 marginTop: '16px',
-                color: `${colors.white}`,
+                color: colorSystem.textSecondary,
                 fontSize: '14px',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>Loading accounts...</p>
@@ -535,14 +525,6 @@ export default function Dashboard({ user, userRole }: DashboardProps) {
               }}>
                 Connect your bank accounts to start tracking your finances and get insights into your spending.
               </p>
-              <PlaidLink
-                userId={user.id}
-                onSuccess={handlePlaidSuccess}
-                onExit={handlePlaidExit}
-                onOpen={openPlaidLink || undefined}
-                modal={true}
-                autoCreateToken={false}
-              />
             </div>
           ) : (
             <div style={{

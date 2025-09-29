@@ -21,20 +21,6 @@ let tokenCreationLock: Promise<any> | null = null
 // Debug function to check token state from browser console
 if (typeof window !== 'undefined') {
   (window as any).checkPlaidToken = () => {
-    console.log('🔍 Current PlaidLink Token State:', {
-      hasTokenStore: !!tokenStore,
-      tokenStore: tokenStore ? {
-        userId: tokenStore.userId,
-        isLayer: tokenStore.isLayer,
-        layerEligible: tokenStore.layerEligible,
-        hasPhoneNumber: !!tokenStore.phoneNumber,
-        tokenLength: tokenStore.token.length,
-        fullToken: tokenStore.token, // Show full token
-        expiration: tokenStore.expiration,
-        valid: isTokenValid(tokenStore)
-      } : null,
-      tokenCreationInProgress: !!tokenCreationLock
-    })
     return tokenStore
   }
 
@@ -97,35 +83,18 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   const [layerEligible, setLayerEligible] = useState<boolean | null>(null)
   const [isDarkMode] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
+
   const hasAttemptedTokenCreation = useRef(false)
   const layerTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-  const isManualInitialization = useRef(false) // Track if Layer init was triggered manually
+  const hasLoggedEligibilityCheck = useRef(false) // Track if we've already logged the eligibility check message
+  const isRegeneratingAfterSuccess = useRef(false) // Track if we're regenerating token after successful Layer linking
+  const isCreatingAfterHandoff = useRef(false) // Track if we're creating token after HANDOFF event
   const colorSystem = useColors(isDarkMode)
 
   // Log component lifecycle for tab switch debugging
   useEffect(() => {
-    console.log('🔄 PlaidLink component mounted/updated:', {
-      userId,
-      autoCreateToken,
-      renderButton,
-      hasToken: !!linkToken,
-      isLayer,
-      layerEligible,
-      tokenStore: tokenStore ? {
-        userId: tokenStore.userId,
-        isLayer: tokenStore.isLayer,
-        layerEligible: tokenStore.layerEligible,
-        valid: isTokenValid(tokenStore)
-      } : null
-    })
 
     return () => {
-      console.log('Token store at unmount:', {
-        hasTokenStore: !!tokenStore,
-        tokenValid: tokenStore ? isTokenValid(tokenStore) : false,
-        isLayer: tokenStore?.isLayer,
-        layerEligible: tokenStore?.layerEligible
-      })
       if (layerTimeoutRef.current) {
         clearTimeout(layerTimeoutRef.current)
       }
@@ -135,41 +104,44 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
 
   // Check for stored token on mount - this should ALWAYS run regardless of autoCreateToken
   useEffect(() => {
+    // Reset the log flag on mount/remount
+    hasLoggedEligibilityCheck.current = false
+    
     const stored = getStoredToken(userId)
     if (stored) {
-      console.log('🔄 Restoring cached token for user:', userId, 'isLayer:', stored.isLayer, 'layerEligible:', stored.layerEligible, 'phoneNumber:', stored.phoneNumber)
       setLinkToken(stored.token)
       setIsLayer(stored.isLayer)
       if (stored.layerEligible !== undefined && stored.layerEligible !== null) {
-        setLayerEligible(stored.layerEligible)
-        console.log('✅ Restored Layer eligibility:', stored.layerEligible)
-      } else {
-        console.log('❌ Layer eligibility is null/undefined, will need to check eligibility:', stored.layerEligible)
+        // Only restore Layer eligibility if we're not regenerating after successful linking
+        // When regenerating, we need to keep layerEligible as null to allow phone submission
+        if (!isRegeneratingAfterSuccess.current && !isCreatingAfterHandoff.current) {
+          setLayerEligible(stored.layerEligible)
+        }
       }
       if (stored.phoneNumber) {
         setProfilePhone(stored.phoneNumber)
-        console.log('Restored phone number:', stored.phoneNumber)
       }
       hasAttemptedTokenCreation.current = true
 
       // With global persistent PlaidLink, no need to regenerate tokens on remount
       // The usePlaidLink instance stays alive across navigation, so tokens remain valid
     } else {
-      console.log('No cached token found for user:', userId)
+      // If autoCreateToken is false but we need a token, we should still create one
+      // This can happen when the global instance creates a token but this component
+      // doesn't have access to it yet
     }
   }, [userId, autoCreateToken]) // Removed createLinkToken from deps to avoid initialization error
 
   // Create link token or session token with global lock to prevent duplicates
-  const createLinkToken = useCallback(async (forceStandardLink = false) => {
+  const createLinkToken = useCallback(async (forceStandardLink = false, preserveLayerEligibility = false) => {
+    // Flag is set earlier in onPlaidSuccess callback
     // If there's already a token creation in progress, wait for it
     if (tokenCreationLock) {
-      console.log('Token creation already in progress, waiting...')
       try {
         await tokenCreationLock
         // After waiting, check if we now have a valid token
         const stored = getStoredToken(userId)
         if (stored && isTokenValid(stored)) {
-          console.log('Using token created by parallel request')
           setLinkToken(stored.token)
           setIsLayer(stored.isLayer)
           if (stored.layerEligible !== undefined) {
@@ -178,7 +150,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
           return
         }
       } catch (error) {
-        console.log('Parallel token creation failed, proceeding with new request')
+        // Parallel token creation failed, proceeding with new request
       }
     }
 
@@ -202,11 +174,9 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         }
 
         const data = await response.json()
-        console.log('Token creation response:', data)
 
         // Check if this is a Layer response
         if (data.is_layer && !forceStandardLink) {
-          console.log('Setting up Layer flow with session token, phone_number:', data.phone_number)
           setIsLayer(true)
           setProfilePhone(data.phone_number)
 
@@ -215,14 +185,8 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
             throw new Error('Layer response missing session_token')
           }
 
-          console.log('🆕 Created new Layer token:', {
-            tokenLength: data.session_token.length,
-            fullToken: data.session_token,
-            expiration: data.expiration,
-            phoneNumber: data.phone_number
-          })
           setLinkToken(data.session_token)
-          storeToken(data.session_token, data.expiration, userId, true, null, data.phone_number)
+          storeToken(data.session_token, data.expiration, userId, true, preserveLayerEligibility ? true : null, data.phone_number)
 
           // Store phone number for eligibility check
           if (data.phone_number) {
@@ -230,7 +194,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
           }
         } else {
           // Standard Link token flow
-          console.log('Setting up standard Link flow with link token')
           setIsLayer(false)
 
           if (!data.link_token) {
@@ -244,7 +207,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         console.error('Error creating link token:', error)
         // If Layer fails, try falling back to standard Link
         if (!forceStandardLink && isLayer) {
-          console.log('Layer failed, attempting standard Link fallback')
           await createLinkToken(true)
         }
         throw error // Re-throw to mark this attempt as failed
@@ -263,7 +225,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   // Handle successful link
   const onPlaidSuccess = useCallback(async (public_token: string, metadata: any) => {
     try {
-      console.log('Link success - isLayer:', isLayer, 'public_token:', public_token)
 
       const response = await fetch('/api/plaid', {
         method: 'POST',
@@ -284,17 +245,26 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       }
 
       const data = await response.json()
-      console.log('Exchange response:', data)
 
       if (data.success) {
-        // Clear stored token after successful use
-        clearStoredToken()
-
-        // Always create a new token after successful connection for additional linking
-        console.log('Account successfully connected, creating new token for additional connections')
-        setTimeout(() => {
-          createLinkToken() // This will create a new token (Layer or standard Link based on user eligibility)
-        }, 1000) // Small delay to ensure clean state transition
+        // Preserve Layer eligibility state based on the actual connection type
+        const wasLayerConnection = data.is_layer
+        
+        // Fallback: If HANDOFF doesn't fire, handle token regeneration here
+        if (wasLayerConnection) {
+          setTimeout(() => {
+            // Simulate HANDOFF event for Layer connections
+            // Clear the current token since it was used successfully
+            clearStoredToken()
+            setLayerEligible(null)
+            
+            // Set flag to indicate we're creating a new token after HANDOFF
+            isCreatingAfterHandoff.current = true
+            
+            // Create a new Layer token for additional connections
+            createLinkToken(false, true) // Preserve Layer eligibility
+          }, 2000) // Longer delay to ensure HANDOFF has a chance to fire first
+        }
 
         if (onSuccess) {
           if (data.is_layer) {
@@ -304,6 +274,14 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
             // Standard Link returns single item
             onSuccess(data.item_id, data.accounts)
           }
+        }
+
+        // Dispatch dashboard refresh event for standard Link connections
+        // Layer connections will dispatch their own refresh after phone submission
+        if (!data.is_layer && typeof window !== 'undefined') {
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('refreshDashboard'))
+          }, 1500) // 1.5 second delay to ensure backend sync completion
         }
       }
     } catch (error) {
@@ -320,7 +298,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
 
       // Handle Layer events
       if (isLayer && eventName === 'LAYER_NOT_AVAILABLE') {
-        console.log('Layer not available, destroying Layer token and falling back to standard Link')
         if (layerTimeoutRef.current) {
           clearTimeout(layerTimeoutRef.current)
           layerTimeoutRef.current = null
@@ -329,101 +306,96 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         // Update stored token with eligibility status before clearing
         if (tokenStore && tokenStore.userId === userId) {
           tokenStore.layerEligible = false
-          console.log('Updated tokenStore with Layer eligibility: false')
         }
         // Layer session token should be abandoned since Layer is not available
-        console.log('Abandoning Layer session token')
         // Clear the Layer token since we're falling back to standard Link
         clearStoredToken()
+        // Reset regeneration flag since Layer is not available
+        isRegeneratingAfterSuccess.current = false
         // Silently switch to standard Link - create regular Link token
         createLinkToken(true) // Force standard link
       } else if (isLayer && eventName === 'LAYER_READY') {
-        console.log('✅ Layer is ready for this user')
         if (layerTimeoutRef.current) {
           clearTimeout(layerTimeoutRef.current)
           layerTimeoutRef.current = null
         }
-        setLayerEligible(true)
-        // Update stored token with eligibility status
-        if (tokenStore && tokenStore.userId === userId) {
-          tokenStore.layerEligible = true
-          console.log('Updated tokenStore with Layer eligibility: true')
+        // Only set layerEligible to true if we're not regenerating after successful linking
+        // When regenerating, we need to submit phone number first, then set eligibility
+        if (!isRegeneratingAfterSuccess.current) {
+          setLayerEligible(true)
+          // Update stored token with eligibility status
+          if (tokenStore && tokenStore.userId === userId) {
+            tokenStore.layerEligible = true
+          }
+        }
+        
+        // If we're regenerating after successful linking, always submit phone number to new token
+        if (isRegeneratingAfterSuccess.current && profilePhone) {
+          setTimeout(() => {
+            submitPhoneNumber(profilePhone).catch(error => {
+              console.error('Failed to submit phone number after regeneration:', error)
+              // Reset flag even on error since we're not falling back
+              isRegeneratingAfterSuccess.current = false
+            })
+          }, 100) // Small delay to ensure state is updated
         }
 
-        // If this LAYER_READY was triggered by a manual open() call (not background initialization),
-        // automatically open Layer now that it's ready
-        if (isManualInitialization.current) {
-          console.log('🚀 Layer ready after manual initialization - opening Layer interface')
-          isManualInitialization.current = false // Reset flag
-          setTimeout(() => open(), 100) // Small delay to ensure state is updated
-        }
       } else if (isLayer && eventName === 'EXIT') {
-        console.log('Layer session exited - preserving token but resetting eligibility for next initialization')
-        console.log('🔍 Full token details before EXIT:', {
-          hasTokenStore: !!tokenStore,
-          tokenStoreUserId: tokenStore?.userId,
-          currentUserId: userId,
-          tokenValid: tokenStore ? isTokenValid(tokenStore) : false,
-          layerEligible: tokenStore?.layerEligible,
-          isLayer: tokenStore?.isLayer,
-          fullToken: tokenStore?.token, // Show full token
-          expiration: tokenStore?.expiration,
-          phoneNumber: tokenStore?.phoneNumber
-        })
 
-        // Reset component eligibility state but preserve the stored eligibility
-        // This allows the next open() to restore from storage instead of re-checking
-        setLayerEligible(null)
-        console.log('Reset component Layer eligibility to null, but preserving storage eligibility for restoration')
+        // Only reset eligibility if the user hasn't already successfully completed Layer linking
+        // If they have completed Layer linking, preserve the eligibility state
+        if (tokenStore?.layerEligible !== true) {
+          setLayerEligible(null)
+        }
+      }
 
-        console.log('🔍 Token preserved, eligibility reset for re-initialization:', {
-          hasTokenStore: !!tokenStore,
-          tokenValid: tokenStore ? isTokenValid(tokenStore) : false,
-          fullToken: tokenStore?.token,
-          storageLayerEligible: tokenStore?.layerEligible, // Should still be true in storage
-          componentLayerEligible: layerEligible // Component state should be null
-        })
-
-        // Debug: Check token state in a moment to see if anything changes it
-        setTimeout(() => {
-          console.log('🕒 Token state 1 second after EXIT:', {
-            tokenStore: tokenStore ? {
-              layerEligible: tokenStore.layerEligible, // Should still be true
-              token: tokenStore.token
-            } : null,
-            componentState: {
-              layerEligible, // Should be null
-              isLayer,
-              linkToken
-            }
-          })
-        }, 1000)
+      // Handle successful account linking
+      if (eventName === 'HANDOFF') {
+        // If this was a Layer session, reset variables and restart Layer initialization
+        if (isLayer) {
+          // Clear the current token since it was used successfully
+          clearStoredToken()
+          
+          // Set flag to indicate we're creating a new token after HANDOFF
+          isCreatingAfterHandoff.current = true
+          
+          // Create a new Layer token for additional connections
+          setTimeout(() => {
+            createLinkToken(false, true) // Preserve Layer eligibility
+          }, 1000) // Small delay to ensure clean state transition
+        }
       }
     },
   }
 
   const { open, ready, submit } = usePlaidLink(config)
 
+  // Simplified logic variables
+  const hasLayerToken = !!(isLayer && linkToken && ready && submit && profilePhone)
+  const needsEligibilityCheck = layerEligible === null
+
   // Expose the open function when ready
   useEffect(() => {
     if (ready && onReady) {
-      console.log('PlaidLink ready, exposing open function to parent')
       // Wrap the open function to add debugging and handle Layer initialization
       const wrappedOpen = async () => {
-        console.log('🚀 State when opening Layer attempt:', {
-          isLayer,
-          layerEligible,
-          profilePhone,
-          ready,
-          hasToken: !!linkToken,
-          tokenType: isLayer ? 'Layer session token' : 'Standard link token',
-          fullToken: linkToken, // Show the actual token being used
-          tokenStoreToken: tokenStore?.token, // Compare with stored token
-          tokensMatch: linkToken === tokenStore?.token
-        })
+
+        // If there's no token at all, create one first
+        if (!linkToken) {
+          console.log('🚀 No token available, creating one on demand')
+          try {
+            await createLinkToken()
+            // After creating the token, the component will re-render with the new token
+            // and this function will be called again
+            return
+          } catch (error) {
+            console.error('❌ Failed to create token on demand:', error)
+            return
+          }
+        }
 
         // For Layer tokens, check if we need to restore eligibility or run fresh initialization
-        if (isLayer && layerEligible === null && profilePhone && submit) {
+        if (hasLayerToken && needsEligibilityCheck) {
           // Check if we have a stored token that was previously eligible
           const stored = getStoredToken(userId)
           if (stored && stored.layerEligible === true && stored.token === linkToken) {
@@ -434,17 +406,16 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
             return
           }
 
-          console.log('🔄 Layer token exists but not initialized - running eligibility check before open()')
-          isManualInitialization.current = true // Mark this as manual initialization
           try {
-            await submitPhoneNumber(profilePhone)
+            if (profilePhone) {
+              await submitPhoneNumber(profilePhone)
+            }
             // Wait for LAYER_READY or LAYER_NOT_AVAILABLE event
             // The actual open() will be called after the event is processed
             console.log('📱 Phone number submitted, waiting for Layer eligibility response...')
             return // Don't call open() yet - wait for LAYER_READY
           } catch (error) {
             console.error('❌ Layer eligibility check failed, falling back to standard Link:', error)
-            isManualInitialization.current = false
             createLinkToken(true) // Force standard link
             return
           }
@@ -460,14 +431,35 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   // Submit phone number using Plaid Link's submit handler
   const submitPhoneNumber = useCallback(async (phoneNumber: string) => {
     try {
-      console.log('Submitting phone number to Layer:', phoneNumber)
       await submit({ phone_number: phoneNumber })
+      
+      // Set layerEligible to true after successful phone submission
+      setLayerEligible(true)
+      // Update stored token with eligibility status
+      const tokenStore = getStoredToken(userId)
+      if (tokenStore && tokenStore.userId === userId) {
+        tokenStore.layerEligible = true
+      }
+      
+      // Reset flags after successful phone submission
+      if (isRegeneratingAfterSuccess.current) {
+        isRegeneratingAfterSuccess.current = false
+      }
+      if (isCreatingAfterHandoff.current) {
+        isCreatingAfterHandoff.current = false
+        
+        // Dispatch dashboard refresh event after Layer flow is complete
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('refreshDashboard'))
+        }
+      }
+      
       return true
     } catch (error) {
       console.error('Error submitting phone number to Layer:', error)
       return false
     }
-  }, [submit])
+  }, [submit, userId])
 
   // Auto-create link token when component mounts (only if no valid cached token exists and autoCreateToken is true)
   useEffect(() => {
@@ -475,7 +467,6 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
     const hasValidToken = linkToken || (stored && isTokenValid(stored))
 
     if (autoCreateToken && !hasValidToken && !loading && !hasAttemptedTokenCreation.current) {
-      console.log('Creating link token - linkToken:', linkToken, 'loading:', loading, 'hasAttempted:', hasAttemptedTokenCreation.current, 'stored:', !!stored)
       hasAttemptedTokenCreation.current = true
       createLinkToken()
     }
@@ -484,43 +475,47 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   // Submit phone number after Layer token is ready with proper timing (Step 3)
   // Only do this if autoCreateToken is true (background instance) and we just created a new token
   useEffect(() => {
-    // Debug: log all conditions for phone submission
-    if (isLayer && autoCreateToken) {
-      console.log('Phone submission conditions check:', {
-        isLayer,
-        linkToken: !!linkToken,
-        ready,
-        submit: !!submit,
-        profilePhone,
-        layerEligible,
-        autoCreateToken,
-        hasStoredToken: !!tokenStore,
-        isTokenReused: tokenStore && linkToken === tokenStore.token,
-        shouldSubmit: isLayer && linkToken && ready && submit && profilePhone && layerEligible === null && autoCreateToken && !isManualInitialization.current
-      })
-    }
 
-    // Only auto-submit for newly created tokens in background, not reused ones
-    if (isLayer && linkToken && ready && submit && profilePhone && layerEligible === null && autoCreateToken && !isManualInitialization.current) {
-      console.log('Layer token ready, waiting for Plaid Link to fully initialize before submitting phone...')
+    // Auto-submit phone number if we have a Layer token and need eligibility check
+    // Always submit for new Layer tokens (regardless of autoCreateToken setting)
+    const shouldAutoSubmit = hasLayerToken && needsEligibilityCheck
+    
+    
+    if (shouldAutoSubmit) {
       // Wait a bit for Plaid Link to fully initialize
       const timer = setTimeout(() => {
-        console.log('Submitting phone number for Layer eligibility check:', profilePhone)
-        submitPhoneNumber(profilePhone).catch(error => {
-          console.error('Failed to submit phone number, falling back to standard Link:', error)
-          // If phone submission fails, fall back to standard Link
-          createLinkToken(true)
+        if (profilePhone) {
+          submitPhoneNumber(profilePhone).catch(error => {
+          console.error('Failed to submit phone number:', error)
+          // Only fall back to standard Link if this is the first time checking Layer eligibility
+          // If we're regenerating after successful linking or creating after HANDOFF, don't fall back
+          if (isRegeneratingAfterSuccess.current || isCreatingAfterHandoff.current) {
+            // Reset flags since we're not falling back
+            isRegeneratingAfterSuccess.current = false
+            isCreatingAfterHandoff.current = false
+          } else {
+            createLinkToken(true)
+          }
         })
+        }
 
         // Set a timeout in case Layer events never fire
         layerTimeoutRef.current = setTimeout(() => {
-          console.log('Layer eligibility check timed out, destroying Layer token and falling back to standard Link')
-          setLayerEligible(false)
-          // Layer session token should be abandoned since Layer timed out
-          console.log('Abandoning Layer session token due to timeout')
-          // Clear the Layer token since we're falling back to standard Link
-          clearStoredToken()
-          createLinkToken(true)
+          // Only fall back to standard Link if this is the first time checking Layer eligibility
+          // If we're regenerating after successful linking or creating after HANDOFF, don't fall back
+          if (isRegeneratingAfterSuccess.current || isCreatingAfterHandoff.current) {
+            // Reset flags since we're not falling back
+            isRegeneratingAfterSuccess.current = false
+            isCreatingAfterHandoff.current = false
+          } else {
+            setLayerEligible(false)
+            // Layer session token should be abandoned since Layer timed out
+            // Reset regeneration flag since Layer timed out
+            isRegeneratingAfterSuccess.current = false
+            // Clear the Layer token since we're falling back to standard Link
+            clearStoredToken()
+            createLinkToken(true)
+          }
         }, 10000) // 10 second timeout
       }, 1000) // Give Plaid Link time to initialize
 
@@ -538,10 +533,12 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
     if (loading) return 'Loading...'
     if (isLayer) {
       if (layerEligible === null) {
-        console.log('Button showing "Checking Eligibility..." - isLayer:', isLayer, 'layerEligible:', layerEligible, 'autoCreateToken:', autoCreateToken)
         return 'Checking Eligibility...'
+      } else {
+        // Reset the log flag when eligibility is determined
+        hasLoggedEligibilityCheck.current = false
+        return '+ Connect'
       }
-      return '+ Connect'
     }
     return '+ Connect'
   }
@@ -764,27 +761,27 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <button
           onClick={handleButtonClick}
-          disabled={!ready || loading || (isLayer && layerEligible === null)}
+          disabled={!ready || loading || (hasLayerToken && needsEligibilityCheck)}
           style={{
-            background: (!ready || loading || (isLayer && layerEligible === null)) ? '#9ca3af' : colorSystem.buttonPrimary.background,
+            background: (!ready || loading || (hasLayerToken && needsEligibilityCheck)) ? '#9ca3af' : colorSystem.buttonPrimary.background,
             color: 'white',
             fontWeight: '700',
             padding: '8px 16px',
             borderRadius: '8px',
             border: 'none',
-            cursor: (!ready || loading || (isLayer && layerEligible === null)) ? 'not-allowed' : 'pointer',
+            cursor: (!ready || loading || (hasLayerToken && needsEligibilityCheck)) ? 'not-allowed' : 'pointer',
             transition: 'all 0.2s ease',
             fontSize: modal ? '14px' : '16px',
             width: '100%',
             fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
           }}
           onMouseEnter={(e) => {
-            if (!(!ready || loading || (isLayer && layerEligible === null))) {
+            if (!(!ready || loading || (hasLayerToken && needsEligibilityCheck))) {
               e.currentTarget.style.background = colorSystem.buttonPrimary.backgroundHover
             }
           }}
           onMouseLeave={(e) => {
-            if (!(!ready || loading || (isLayer && layerEligible === null))) {
+            if (!(!ready || loading || (hasLayerToken && needsEligibilityCheck))) {
               e.currentTarget.style.background = colorSystem.buttonPrimary.background
             }
           }}

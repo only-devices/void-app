@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import { GlobalPlaidLinkProvider } from '../components/GlobalPlaidLink'
 import ToastProvider from '../components/ToastProvider'
 import { Analytics } from '@vercel/analytics/react'
 import '../instrumentation-client'
@@ -39,10 +38,8 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.className} antialiased`} suppressHydrationWarning>
-        <GlobalPlaidLinkProvider>
-          {children}
-          <ToastProvider />
-        </GlobalPlaidLinkProvider>
+        {children}
+        <ToastProvider />
         <Analytics />
       </body>
     </html>
