@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import ToastProvider from '../components/ToastProvider'
+import LayoutWrapper from '../components/LayoutWrapper'
 import { Analytics } from '@vercel/analytics/react'
 import '../instrumentation-client'
 
@@ -38,7 +39,9 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.className} antialiased`} suppressHydrationWarning>
-        {children}
+        <LayoutWrapper>
+          {children}
+        </LayoutWrapper>
         <ToastProvider />
         <Analytics />
       </body>

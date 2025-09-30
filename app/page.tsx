@@ -1,5 +1,5 @@
-import App from '../components/App'
-
 export default function HomePage() {
-  return <App />
+  // This page is handled by the LayoutWrapper which redirects logged-in users to /dashboard
+  // and shows the auth screen for non-authenticated users
+  return null
 }

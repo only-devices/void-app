@@ -5,63 +5,112 @@ import { usePlaidLink } from 'react-plaid-link'
 import { X, Check, CreditCard } from 'lucide-react'
 import { useColors } from '../hooks/useColors'
 
-// Simple token storage with expiration
-let tokenStore: {
+// Token storage interface
+interface TokenStore {
   token: string
   expiration: string
   userId: string
   isLayer: boolean
   layerEligible?: boolean | null
   phoneNumber?: string | null
-} | null = null
+}
 
 // Global lock to prevent multiple simultaneous token creation requests
 let tokenCreationLock: Promise<any> | null = null
 
+// Session storage key for Plaid tokens
+const PLAID_TOKEN_STORAGE_KEY = 'plaid_link_token'
+
 // Debug function to check token state from browser console
 if (typeof window !== 'undefined') {
   (window as any).checkPlaidToken = () => {
-    return tokenStore
+    return getStoredTokenFromSession()
   }
 
   // Cleanup function for sign out
   (window as any).clearPlaidLinkState = () => {
-    tokenStore = null
+    clearStoredToken()
     tokenCreationLock = null
   }
 }
 
 // Helper functions for token management
-function isTokenValid(store: typeof tokenStore): boolean {
+function isTokenValid(store: TokenStore | null): boolean {
   if (!store) return false
   const now = new Date()
   const expiration = new Date(store.expiration)
   const isValid = expiration > now
   if (!isValid) {
+    console.log('Token expired, clearing from storage')
+    clearStoredToken()
   }
   return isValid
 }
 
 function storeToken(token: string, expiration: string, userId: string, isLayer: boolean, layerEligible?: boolean | null, phoneNumber?: string | null) {
-  tokenStore = { token, expiration, userId, isLayer, layerEligible, phoneNumber }
+  const tokenData: TokenStore = { token, expiration, userId, isLayer, layerEligible, phoneNumber }
+  
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(PLAID_TOKEN_STORAGE_KEY, JSON.stringify(tokenData))
+      console.log('Token stored in sessionStorage')
+    } catch (error) {
+      console.error('Failed to store token in sessionStorage:', error)
+    }
+  }
 }
 
-function getStoredToken(userId: string): typeof tokenStore {
-  if (!tokenStore || tokenStore.userId !== userId) {
+function getStoredTokenFromSession(): TokenStore | null {
+  if (typeof window === 'undefined') return null
+  
+  try {
+    const stored = sessionStorage.getItem(PLAID_TOKEN_STORAGE_KEY)
+    if (!stored) return null
+    
+    const tokenData: TokenStore = JSON.parse(stored)
+    if (!isTokenValid(tokenData)) {
+      return null
+    }
+    
+    return tokenData
+  } catch (error) {
+    console.error('Failed to retrieve token from sessionStorage:', error)
+    clearStoredToken()
     return null
   }
-  if (!isTokenValid(tokenStore)) {
-    console.log('Stored token expired, clearing')
-    tokenStore = null
+}
+
+function getStoredToken(userId: string): TokenStore | null {
+  const tokenData = getStoredTokenFromSession()
+  
+  if (!tokenData || tokenData.userId !== userId) {
     return null
   }
-  console.log('Using stored Link token')
-  return tokenStore
+  
+  console.log('Using stored Link token from sessionStorage')
+  return tokenData
 }
 
 function clearStoredToken() {
-  console.log('Clearing stored Link token after use')
-  tokenStore = null
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(PLAID_TOKEN_STORAGE_KEY)
+      console.log('Token cleared from sessionStorage')
+    } catch (error) {
+      console.error('Failed to clear token from sessionStorage:', error)
+    }
+  }
+}
+
+function shouldCreateNewToken(userId: string, minTimeUntilExpiry = 5 * 60 * 1000): boolean {
+  const currentToken = getStoredToken(userId)
+  if (!currentToken) return true
+  
+  const expiration = new Date(currentToken.expiration)
+  const now = new Date()
+  const timeUntilExpiry = expiration.getTime() - now.getTime()
+  
+  return timeUntilExpiry < minTimeUntilExpiry
 }
 
 interface PlaidLinkProps {
@@ -83,12 +132,14 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
   const [layerEligible, setLayerEligible] = useState<boolean | null>(null)
   const [isDarkMode] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [tokenVersion, setTokenVersion] = useState(0) // Force re-check of tokens when this changes
 
   const hasAttemptedTokenCreation = useRef(false)
   const layerTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const hasLoggedEligibilityCheck = useRef(false) // Track if we've already logged the eligibility check message
   const isRegeneratingAfterSuccess = useRef(false) // Track if we're regenerating token after successful Layer linking
   const isCreatingAfterHandoff = useRef(false) // Track if we're creating token after HANDOFF event
+  const isCreatingAfterExit = useRef(false) // Track if we're creating token after EXIT event
   const colorSystem = useColors(isDarkMode)
 
   // Log component lifecycle for tab switch debugging
@@ -109,12 +160,19 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
     
     const stored = getStoredToken(userId)
     if (stored) {
+      console.log(`📦 Loading ${stored.isLayer ? 'Layer' : 'Standard Link'} token from sessionStorage`)
       setLinkToken(stored.token)
       setIsLayer(stored.isLayer)
-      if (stored.layerEligible !== undefined && stored.layerEligible !== null) {
-        // Only restore Layer eligibility if we're not regenerating after successful linking
-        // When regenerating, we need to keep layerEligible as null to allow phone submission
-        if (!isRegeneratingAfterSuccess.current && !isCreatingAfterHandoff.current) {
+      // For Layer tokens from sessionStorage, always require fresh eligibility check
+      // This ensures submit() is called before open() can occur, regardless of stored eligibility
+      if (stored.isLayer) {
+        console.log('🔄 Layer token from sessionStorage - requiring fresh eligibility check')
+        console.log('🔍 Current layerEligible state:', layerEligible)
+        setLayerEligible(null) // Force fresh eligibility check
+        console.log('✅ Set layerEligible to null - eligibility check will be required')
+      } else if (stored.layerEligible !== undefined && stored.layerEligible !== null) {
+        // For standard Link tokens, restore eligibility state normally
+        if (!isRegeneratingAfterSuccess.current && !isCreatingAfterHandoff.current && !isCreatingAfterExit.current) {
           setLayerEligible(stored.layerEligible)
         }
       }
@@ -130,10 +188,27 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       // This can happen when the global instance creates a token but this component
       // doesn't have access to it yet
     }
-  }, [userId, autoCreateToken]) // Removed createLinkToken from deps to avoid initialization error
+  }, [userId, autoCreateToken, tokenVersion]) // Include tokenVersion to re-check when tokens change
 
   // Create link token or session token with global lock to prevent duplicates
-  const createLinkToken = useCallback(async (forceStandardLink = false, preserveLayerEligibility = false) => {
+  const createLinkToken = useCallback(async (forceStandardLink = false, preserveLayerEligibility = false, forceNewToken = false) => {
+    // Check if we already have a valid token that doesn't need renewal
+    // Skip this check if we're forcing a new token (e.g., after EXIT)
+    if (!forceNewToken && !shouldCreateNewToken(userId)) {
+      const stored = getStoredToken(userId)
+      if (stored) {
+        setLinkToken(stored.token)
+        setIsLayer(stored.isLayer)
+        if (stored.layerEligible !== undefined && stored.layerEligible !== null) {
+          setLayerEligible(stored.layerEligible)
+        }
+        if (stored.phoneNumber) {
+          setProfilePhone(stored.phoneNumber)
+        }
+        return
+      }
+    }
+
     // Flag is set earlier in onPlaidSuccess callback
     // If there's already a token creation in progress, wait for it
     if (tokenCreationLock) {
@@ -192,6 +267,9 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
           if (data.phone_number) {
             setProfilePhone(data.phone_number)
           }
+          
+          // Increment token version to trigger re-check of stored tokens
+          setTokenVersion(prev => prev + 1)
         } else {
           // Standard Link token flow
           setIsLayer(false)
@@ -202,6 +280,9 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
 
           setLinkToken(data.link_token)
           storeToken(data.link_token, data.expiration, userId, false, null, null)
+          
+          // Increment token version to trigger re-check of stored tokens
+          setTokenVersion(prev => prev + 1)
         }
       } catch (error) {
         console.error('Error creating link token:', error)
@@ -219,6 +300,9 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       await tokenCreationLock
     } finally {
       tokenCreationLock = null // Clear the lock when done
+      // Reset all creation flags
+      isCreatingAfterExit.current = false
+      isCreatingAfterHandoff.current = false
     }
   }, [userId, isLayer])
 
@@ -254,15 +338,24 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         if (wasLayerConnection) {
           setTimeout(() => {
             // Simulate HANDOFF event for Layer connections
-            // Clear the current token since it was used successfully
-            clearStoredToken()
+            // Don't clear the token immediately - let it expire naturally
             setLayerEligible(null)
             
             // Set flag to indicate we're creating a new token after HANDOFF
             isCreatingAfterHandoff.current = true
             
-            // Create a new Layer token for additional connections
-            createLinkToken(false, true) // Preserve Layer eligibility
+            // Only create a new token if the current one is close to expiring
+            const currentToken = getStoredTokenFromSession()
+            if (currentToken) {
+              const expiration = new Date(currentToken.expiration)
+              const now = new Date()
+              const timeUntilExpiry = expiration.getTime() - now.getTime()
+              
+              // If token expires in less than 5 minutes, create a new one
+              if (timeUntilExpiry < 5 * 60 * 1000) {
+                createLinkToken(false, true) // Preserve Layer eligibility
+              }
+            }
           }, 2000) // Longer delay to ensure HANDOFF has a chance to fire first
         }
 
@@ -304,8 +397,10 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         }
         setLayerEligible(false)
         // Update stored token with eligibility status before clearing
-        if (tokenStore && tokenStore.userId === userId) {
-          tokenStore.layerEligible = false
+        const currentToken = getStoredTokenFromSession()
+        if (currentToken && currentToken.userId === userId) {
+          const updatedToken = { ...currentToken, layerEligible: false }
+          storeToken(updatedToken.token, updatedToken.expiration, updatedToken.userId, updatedToken.isLayer, updatedToken.layerEligible, updatedToken.phoneNumber)
         }
         // Layer session token should be abandoned since Layer is not available
         // Clear the Layer token since we're falling back to standard Link
@@ -324,8 +419,10 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         if (!isRegeneratingAfterSuccess.current) {
           setLayerEligible(true)
           // Update stored token with eligibility status
-          if (tokenStore && tokenStore.userId === userId) {
-            tokenStore.layerEligible = true
+          const currentToken = getStoredTokenFromSession()
+          if (currentToken && currentToken.userId === userId) {
+            const updatedToken = { ...currentToken, layerEligible: true }
+            storeToken(updatedToken.token, updatedToken.expiration, updatedToken.userId, updatedToken.isLayer, updatedToken.layerEligible, updatedToken.phoneNumber)
           }
         }
         
@@ -341,92 +438,59 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         }
 
       } else if (isLayer && eventName === 'EXIT') {
+        console.log('🚪 Layer EXIT event detected, preparing new token...')
 
         // Only reset eligibility if the user hasn't already successfully completed Layer linking
         // If they have completed Layer linking, preserve the eligibility state
-        if (tokenStore?.layerEligible !== true) {
+        const currentToken = getStoredTokenFromSession()
+        if (currentToken?.layerEligible !== true) {
           setLayerEligible(null)
         }
+
+        // Generate a new Layer token after EXIT to prepare for next linking attempt
+        // This ensures the user can immediately try linking again without waiting
+        setTimeout(async () => {
+          console.log('🔄 Creating new Layer token after EXIT...')
+          isCreatingAfterExit.current = true
+          try {
+            await createLinkToken(false, true, true) // Preserve Layer eligibility, force new token
+            console.log('✅ New Layer token created after EXIT')
+          } catch (error) {
+            console.error('❌ Failed to create new Layer token after EXIT:', error)
+          }
+        }, 500) // Small delay to ensure clean state transition
       }
 
       // Handle successful account linking
       if (eventName === 'HANDOFF') {
         // If this was a Layer session, reset variables and restart Layer initialization
         if (isLayer) {
-          // Clear the current token since it was used successfully
-          clearStoredToken()
+          // Don't clear the token immediately - let it expire naturally
+          // This allows the user to make additional connections without regenerating
           
           // Set flag to indicate we're creating a new token after HANDOFF
           isCreatingAfterHandoff.current = true
           
-          // Create a new Layer token for additional connections
-          setTimeout(() => {
-            createLinkToken(false, true) // Preserve Layer eligibility
-          }, 1000) // Small delay to ensure clean state transition
+          // Only create a new token if the current one is close to expiring
+          const currentToken = getStoredTokenFromSession()
+          if (currentToken) {
+            const expiration = new Date(currentToken.expiration)
+            const now = new Date()
+            const timeUntilExpiry = expiration.getTime() - now.getTime()
+            
+            // If token expires in less than 5 minutes, create a new one
+            if (timeUntilExpiry < 5 * 60 * 1000) {
+              setTimeout(() => {
+                createLinkToken(false, true) // Preserve Layer eligibility
+              }, 1000) // Small delay to ensure clean state transition
+            }
+          }
         }
       }
     },
   }
 
   const { open, ready, submit } = usePlaidLink(config)
-
-  // Simplified logic variables
-  const hasLayerToken = !!(isLayer && linkToken && ready && submit && profilePhone)
-  const needsEligibilityCheck = layerEligible === null
-
-  // Expose the open function when ready
-  useEffect(() => {
-    if (ready && onReady) {
-      // Wrap the open function to add debugging and handle Layer initialization
-      const wrappedOpen = async () => {
-
-        // If there's no token at all, create one first
-        if (!linkToken) {
-          console.log('🚀 No token available, creating one on demand')
-          try {
-            await createLinkToken()
-            // After creating the token, the component will re-render with the new token
-            // and this function will be called again
-            return
-          } catch (error) {
-            console.error('❌ Failed to create token on demand:', error)
-            return
-          }
-        }
-
-        // For Layer tokens, check if we need to restore eligibility or run fresh initialization
-        if (hasLayerToken && needsEligibilityCheck) {
-          // Check if we have a stored token that was previously eligible
-          const stored = getStoredToken(userId)
-          if (stored && stored.layerEligible === true && stored.token === linkToken) {
-            console.log('🔄 Restoring Layer eligibility from storage for reused token')
-            setLayerEligible(true)
-            // Open immediately since we know this token is eligible
-            setTimeout(() => open(), 100)
-            return
-          }
-
-          try {
-            if (profilePhone) {
-              await submitPhoneNumber(profilePhone)
-            }
-            // Wait for LAYER_READY or LAYER_NOT_AVAILABLE event
-            // The actual open() will be called after the event is processed
-            console.log('📱 Phone number submitted, waiting for Layer eligibility response...')
-            return // Don't call open() yet - wait for LAYER_READY
-          } catch (error) {
-            console.error('❌ Layer eligibility check failed, falling back to standard Link:', error)
-            createLinkToken(true) // Force standard link
-            return
-          }
-        }
-
-        // For standard Link or already-initialized Layer, open immediately
-        open()
-      }
-      onReady(wrappedOpen)
-    }
-  }, [ready, open, onReady])
 
   // Submit phone number using Plaid Link's submit handler
   const submitPhoneNumber = useCallback(async (phoneNumber: string) => {
@@ -436,9 +500,10 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       // Set layerEligible to true after successful phone submission
       setLayerEligible(true)
       // Update stored token with eligibility status
-      const tokenStore = getStoredToken(userId)
-      if (tokenStore && tokenStore.userId === userId) {
-        tokenStore.layerEligible = true
+      const currentToken = getStoredToken(userId)
+      if (currentToken && currentToken.userId === userId) {
+        const updatedToken = { ...currentToken, layerEligible: true }
+        storeToken(updatedToken.token, updatedToken.expiration, updatedToken.userId, updatedToken.isLayer, updatedToken.layerEligible, updatedToken.phoneNumber)
       }
       
       // Reset flags after successful phone submission
@@ -460,6 +525,94 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
       return false
     }
   }, [submit, userId])
+
+  // Simplified logic variables
+  const hasLayerToken = !!(isLayer && linkToken && ready && submit && profilePhone)
+  const needsEligibilityCheck = layerEligible === null
+  const isLayerTokenReady = !!(isLayer && linkToken && ready && submit) // Layer token ready for eligibility check
+
+  // Expose the open function when ready
+  useEffect(() => {
+    if (ready && onReady) {
+      // Wrap the open function to add debugging and handle Layer initialization
+      const wrappedOpen = async () => {
+
+        // For Layer tokens, clear the stored token to ensure fresh initialization
+        if (isLayer && linkToken) {
+          console.log('🧹 Clearing Layer token to ensure fresh initialization flow')
+          clearStoredToken()
+          // Reset Layer state to force fresh initialization
+          setLayerEligible(null)
+          // Create a new Layer token for fresh initialization
+          try {
+            await createLinkToken(false, false, true) // Don't preserve eligibility, force new token
+            return // Let the component re-render with the new token
+          } catch (error) {
+            console.error('❌ Failed to create fresh Layer token:', error)
+            return
+          }
+        }
+
+        // If there's no token at all, create one first
+        if (!linkToken) {
+          console.log('🚀 No token available, creating one on demand')
+          try {
+            await createLinkToken()
+            // After creating the token, the component will re-render with the new token
+            // and this function will be called again
+            return
+          } catch (error) {
+            console.error('❌ Failed to create token on demand:', error)
+            return
+          }
+        }
+
+        // For Layer tokens, ALWAYS require eligibility check - no exceptions
+        console.log('🔍 Open function debug:', {
+          isLayerTokenReady,
+          needsEligibilityCheck,
+          isLayer,
+          linkToken: !!linkToken,
+          ready,
+          submit: !!submit,
+          layerEligible,
+          profilePhone: !!profilePhone
+        })
+        
+        // For Layer tokens, ALWAYS require eligibility check - no exceptions
+        if (isLayerTokenReady) {
+          // Check if we need eligibility check OR if layerEligible is not explicitly true
+          if (needsEligibilityCheck || layerEligible !== true) {
+            console.log('📱 Layer token requires eligibility check - submitting phone number...')
+
+            try {
+              if (profilePhone) {
+                await submitPhoneNumber(profilePhone)
+              } else {
+                console.error('❌ No phone number available for Layer eligibility check')
+                createLinkToken(true) // Force standard link
+                return
+              }
+              // Wait for LAYER_READY or LAYER_NOT_AVAILABLE event
+              // The actual open() will be called after the event is processed
+              console.log('📱 Phone number submitted, waiting for Layer eligibility response...')
+              return // Don't call open() yet - wait for LAYER_READY
+            } catch (error) {
+              console.error('❌ Layer eligibility check failed, falling back to standard Link:', error)
+              createLinkToken(true) // Force standard link
+              return
+            }
+          } else {
+            console.log('✅ Layer token already eligible - opening directly')
+          }
+        }
+
+        // For standard Link or already-initialized Layer, open immediately
+        open()
+      }
+      onReady(wrappedOpen)
+    }
+  }, [ready, open, onReady, isLayer, linkToken, createLinkToken, hasLayerToken, needsEligibilityCheck, isLayerTokenReady, profilePhone, submitPhoneNumber, userId])
 
   // Auto-create link token when component mounts (only if no valid cached token exists and autoCreateToken is true)
   useEffect(() => {
@@ -598,7 +751,7 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
         <div style={{
           position: 'relative',
           width: '360px',
-          height: '608px',
+          height: isLayer ? '447px' : '608px',
           borderRadius: '16px',
           background: '#ffffff',
           boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
@@ -639,22 +792,24 @@ export default function PlaidLink({ userId, onSuccess, onExit, autoCreateToken =
             flex: 1,
             display: 'flex',
             flexDirection: 'column',
-            padding: '24px 32px 32px 32px',
+            padding: '0px 32px 32px 32px',
             textAlign: 'center'
           }}>
-            {/* Icon */}
-            <div style={{
-              width: '72px',
-              height: '72px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 24px auto'
-            }}>
-              <CreditCard size={32} color="white" />
-            </div>
+            {/* Icon - only show for standard Plaid Link */}
+            {!isLayer && (
+              <div style={{
+                width: '72px',
+                height: '72px',
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 24px auto'
+              }}>
+                <CreditCard size={32} color="white" />
+              </div>
+            )}
 
             {/* Main heading */}
             <h1 style={{

@@ -111,8 +111,12 @@ export function useTransactions(userId: string, options: UseTransactionsOptions 
   }, [userId, limit, includeAccountInfo])
 
   useEffect(() => {
-    if (userId) {
+    if (userId && userId !== '') {
       fetchTransactions()
+    } else {
+      // Clear transactions and stop loading when no valid userId
+      setTransactions([])
+      setLoading(false)
     }
   }, [fetchTransactions, userId])
 

@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 interface UseRealtimeTransactionsProps {
   userId: string | null
   onTransactionChange?: () => void
+  onTransactionDelete?: () => void
   enabled?: boolean
   initialLoading?: boolean
 }
@@ -20,11 +21,13 @@ interface ActivityState {
 export function useRealtimeTransactions({
   userId,
   onTransactionChange,
+  onTransactionDelete,
   enabled = true,
   initialLoading = false
 }: UseRealtimeTransactionsProps) {
   const channelRef = useRef<RealtimeChannel | null>(null)
   const activityTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const [activityState, setActivityState] = useState<ActivityState>({
     isActive: true,
     lastActivity: Date.now()
@@ -89,6 +92,10 @@ export function useRealtimeTransactions({
       channelRef.current.unsubscribe()
       channelRef.current = null
     }
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current)
+      reconnectTimeoutRef.current = null
+    }
     setConnectionStatus('disconnected')
     // Dismiss any error toasts when cleaning up
     toast.dismiss('realtime-error')
@@ -97,6 +104,11 @@ export function useRealtimeTransactions({
   // Create and setup channel
   const setupChannel = useCallback(async () => {
     if (!userId || !enabled || !activityState.isActive) {
+      return
+    }
+
+    // Prevent multiple simultaneous connection attempts
+    if (connectionStatus === 'connecting' || connectionStatus === 'connected') {
       return
     }
 
@@ -140,6 +152,19 @@ export function useRealtimeTransactions({
           },
           () => onTransactionChange?.()
         )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'plaid_transactions',
+            filter: `user_id=eq.${userId}`
+          },
+          () => {
+            onTransactionChange?.()
+            onTransactionDelete?.()
+          }
+        )
         .subscribe((status, err) => {
           if (status === 'SUBSCRIBED') {
             setConnectionStatus('connected')
@@ -182,7 +207,7 @@ export function useRealtimeTransactions({
         }, ERROR_TOAST_DELAY)
       }
     }
-  }, [userId, enabled, activityState.isActive, onTransactionChange, cleanupChannel, initialLoading, isInitialized])
+  }, [userId, enabled, activityState.isActive, onTransactionChange, onTransactionDelete, cleanupChannel, initialLoading, isInitialized, connectionStatus])
 
   // Setup channel when conditions are met
   useEffect(() => {
@@ -206,10 +231,13 @@ export function useRealtimeTransactions({
 
   // Handle user becoming active again after inactivity
   useEffect(() => {
-    if (activityState.isActive && userId && enabled && !channelRef.current) {
-      setupChannel()
+    if (activityState.isActive && userId && enabled && !channelRef.current && connectionStatus === 'disconnected') {
+      // Add delay to prevent rapid reconnections
+      reconnectTimeoutRef.current = setTimeout(() => {
+        setupChannel()
+      }, 2000)
     }
-  }, [activityState.isActive, userId, enabled, setupChannel])
+  }, [activityState.isActive, userId, enabled, setupChannel, connectionStatus])
 
   // Cleanup on unmount
   useEffect(() => {
@@ -217,6 +245,9 @@ export function useRealtimeTransactions({
       cleanupChannel()
       if (activityTimeoutRef.current) {
         clearTimeout(activityTimeoutRef.current)
+      }
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current)
       }
     }
   }, [cleanupChannel])
@@ -226,11 +257,11 @@ export function useRealtimeTransactions({
     toast.dismiss('realtime-error')
     onTransactionChange?.()
 
-    // Try to reconnect
-    if (userId && enabled && activityState.isActive) {
-      setTimeout(setupChannel, 1000)
+    // Try to reconnect with delay
+    if (userId && enabled && activityState.isActive && connectionStatus !== 'connecting') {
+      reconnectTimeoutRef.current = setTimeout(setupChannel, 2000)
     }
-  }, [userId, enabled, activityState.isActive, onTransactionChange, setupChannel])
+  }, [userId, enabled, activityState.isActive, onTransactionChange, setupChannel, connectionStatus])
 
   return {
     connectionStatus,
